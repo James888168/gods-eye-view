@@ -1,5 +1,9 @@
 import { createVoiceControl } from './control.js';
 import { createVoiceSession } from './session.js';
+import {
+  normalizeVoiceProvider,
+  writeStoredVoiceProvider,
+} from './voiceProviderPreferences.js';
 
 /** Bind common controls to a supplied voice-session adapter. */
 export function createVoiceCommands({
@@ -12,9 +16,13 @@ export function createVoiceCommands({
   signal,
   debugSink,
   createControl = createVoiceControl,
+  voiceProvider,
 }) {
   window.__gevVoiceCommands?.stop?.({ removeUi: true });
   const ui = createControl({ reset: true });
+  if (ui.providerSelect) {
+    ui.providerSelect.value = normalizeVoiceProvider(voiceProvider);
+  }
   const session = createVoiceSession({
     runner,
     signal,
@@ -65,10 +73,15 @@ export function createVoiceCommands({
     else void session.start({ pushToTalk: false });
   };
   ui.button.addEventListener('click', buttonHandler);
+  const providerHandler = (event) => {
+    writeStoredVoiceProvider(event.currentTarget?.value);
+  };
+  ui.providerSelect?.addEventListener('change', providerHandler);
   session.signal.addEventListener(
     'abort',
     () => {
       ui.button.removeEventListener('click', buttonHandler);
+      ui.providerSelect?.removeEventListener('change', providerHandler);
       annotationUnsubscribe?.();
       updateStatus();
       ui.root.remove();
@@ -77,6 +90,7 @@ export function createVoiceCommands({
   );
   if (session.disposed) {
     ui.button.removeEventListener('click', buttonHandler);
+    ui.providerSelect?.removeEventListener('change', providerHandler);
     annotationUnsubscribe?.();
     updateStatus();
     ui.root.remove();

@@ -1,4 +1,6 @@
 /** Build the voice control independently of its connection backend. */
+import { applyTranslations } from '../i18n/index.js';
+
 export function createVoiceControl({ reset = false } = {}) {
   let root = document.getElementById('gev-voice-control');
   if (root && reset) {
@@ -11,15 +13,20 @@ export function createVoiceControl({ reset = false } = {}) {
     root.dataset.status = 'idle';
     root.dataset.speaker = 'idle';
     root.innerHTML = `
-      <div class="gev-voice-heading">
-        <div class="gev-voice-kicker">AI AGENT</div>
+        <div class="gev-voice-heading">
+          <div class="gev-voice-kicker">AI AGENT</div>
         <div id="gev-voice-status">OFF</div>
         <div class="gev-voice-cost">
           <button id="gev-voice-tier" class="gev-voice-tier-btn" type="button" aria-pressed="false" title="Voice model tier — applies next session">STD</button>
-          <span id="gev-voice-cost-value" class="gev-voice-cost-value" data-level="ok" title="Estimated session cost">~$0.00</span>
+            <span id="gev-voice-cost-value" class="gev-voice-cost-value" data-level="ok" title="Estimated session cost">~$0.00</span>
+          </div>
         </div>
-      </div>
-      <button id="gev-voice-button" type="button" aria-label="Voice control — activate to toggle voice; hold Space to speak" aria-describedby="gev-voice-help">
+        <label class="gev-voice-provider-label" for="gev-voice-provider" data-i18n="voice.provider">Voice provider</label>
+        <select id="gev-voice-provider" class="gev-voice-provider" data-i18n-options="gemini-live:voice.gemini,openai-realtime:voice.openai">
+          <option value="gemini-live">Gemini Live</option>
+          <option value="openai-realtime">OpenAI Realtime</option>
+        </select>
+        <button id="gev-voice-button" type="button" aria-label="Voice control — activate to toggle voice; hold Space to speak" aria-describedby="gev-voice-help">
         <span class="gev-mic-orbit"><img src="/mic.svg" alt="" /></span>
         <span class="gev-mic-label">ON/OFF</span>
       </button>
@@ -58,6 +65,7 @@ export function createVoiceControl({ reset = false } = {}) {
         root.classList.add('error-dismissed');
       });
   }
+  applyTranslations(root);
   return {
     root,
     button: root.querySelector('#gev-voice-button'),
@@ -68,5 +76,6 @@ export function createVoiceControl({ reset = false } = {}) {
     errorDetail: root.querySelector('#gev-voice-error-detail'),
     tierButton: root.querySelector('#gev-voice-tier'),
     costValue: root.querySelector('#gev-voice-cost-value'),
+    providerSelect: root.querySelector('#gev-voice-provider'),
   };
 }
