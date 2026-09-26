@@ -1,4 +1,5 @@
 import { createSurfaceKeyboard } from './ui/surfaceKeyboard.js';
+import { getI18n, t } from './i18n/index.js';
 
 /**
  * The POWER UP surface — paste a key, get a power.
@@ -22,6 +23,12 @@ export function keySetupChipLabel(status) {
   return missing > 0
     ? `POWER UP · ${missing} ${missing === 1 ? 'KEY' : 'KEYS'} WAITING`
     : 'POWERED UP';
+}
+
+function localizedKeySetupChipLabel(status) {
+  const missing = Math.max(0, (status?.total || 0) - (status?.setCount || 0));
+  if (!missing) return t('provider.poweredUp');
+  return `${t('provider.powerUp')} · ${missing} ${missing === 1 ? t('provider.keyWaiting') : t('provider.keysWaiting')}`;
 }
 
 /**
@@ -81,14 +88,12 @@ function buildRow(documentRef, key) {
   tier.className = 'key-setup-tier';
   tier.textContent = TIER_DOTS[key.tier] || '';
   tier.title =
-    key.tier === 'metered'
-      ? 'Metered — a billing-enabled account'
-      : 'Free key — register, paste, done';
+    key.tier === 'metered' ? t('provider.metered') : t('provider.free');
   head.append(led, title, tier);
   if (key.clientExposed) {
     const exposed = documentRef.createElement('span');
     exposed.className = 'key-setup-exposed';
-    exposed.textContent = 'browser-side';
+    exposed.textContent = t('provider.browserSide');
     exposed.title =
       'This key runs in the browser by design — restrict it at the provider (see SECURITY.md)';
     head.append(exposed);
@@ -98,7 +103,7 @@ function buildRow(documentRef, key) {
     // facts this panel reports, never values it rewrites or deletes.
     const badge = documentRef.createElement('span');
     badge.className = 'key-setup-external';
-    badge.textContent = 'configured externally';
+    badge.textContent = t('provider.configuredExternally');
     badge.title =
       'Supplied by your environment, Keychain, or launcher — change it where it was set';
     head.append(badge);
@@ -108,7 +113,7 @@ function buildRow(documentRef, key) {
   get.href = key.getUrl;
   get.target = '_blank';
   get.rel = 'noopener noreferrer';
-  get.textContent = key.set ? 'MANAGE ↗' : 'GET KEY ↗';
+  get.textContent = key.set ? t('provider.manage') : t('provider.getKey');
   head.append(get);
 
   const unlocks = documentRef.createElement('p');
@@ -129,8 +134,8 @@ function buildRow(documentRef, key) {
       input.dataset.envVar = envVar;
       input.setAttribute('aria-label', envVar);
       input.placeholder = key.set
-        ? `${envVar} saved — paste to replace`
-        : `paste ${envVar}`;
+        ? `${envVar} ${t('provider.savedPlaceholder')}`
+        : `${t('provider.pastePlaceholder')} ${envVar}`;
       fields.append(input);
     }
     if (key.managed === 'file') {
@@ -138,7 +143,7 @@ function buildRow(documentRef, key) {
       remove.type = 'button';
       remove.className = 'key-setup-remove';
       remove.dataset.keySetupRemove = JSON.stringify(key.envVars);
-      remove.textContent = 'REMOVE';
+      remove.textContent = t('provider.remove');
       remove.title = `Remove ${key.title} from this app's saved keys`;
       fields.append(remove);
     }
@@ -229,8 +234,9 @@ export async function initKeySetup({
   const render = (nextStatus) => {
     if (disposed) return;
     status = nextStatus;
-    chipLabel.textContent = keySetupChipLabel(status);
-    chip.title = `Project keys: ${keySetupChipLabel(status)}`;
+    const label = localizedKeySetupChipLabel(status);
+    chipLabel.textContent = label;
+    chip.title = `${t('provider.projectKeys')}: ${label}`;
     chip.setAttribute('aria-label', chip.title);
     // Fully powered is the owner's clean screen: the chip retires. The dialog
     // stays reachable this session (and via ?setup=1) to swap or verify keys.
@@ -239,6 +245,7 @@ export async function initKeySetup({
     rowsHost.textContent = '';
     for (const key of status.keys || [])
       rowsHost.append(buildRow(documentRef, key));
+    getI18n().applyTranslations(root);
   };
 
   const visible = () =>
@@ -294,7 +301,7 @@ export async function initKeySetup({
     )?.set;
     busy = true;
     applyButton?.setAttribute('aria-disabled', 'true');
-    say('Saving…');
+    say(t('provider.saving'));
     try {
       const response = await doFetch('/api/setup/keys', {
         method: 'POST',
@@ -335,7 +342,7 @@ export async function initKeySetup({
         `${doneVerb} ${storeLabel()}. Restarting — this page reloads itself.`,
       );
     } catch (error) {
-      say(`Save failed: ${error?.message || error}`);
+      say(`${t('provider.saveFailed')}: ${error?.message || error}`);
     } finally {
       busy = false;
       applyButton?.setAttribute('aria-disabled', 'false');
@@ -352,7 +359,7 @@ export async function initKeySetup({
       })),
     );
     if (!Object.keys(updates).length) {
-      say('Paste at least one key first.');
+      say(t('provider.pasteAtLeastOne'));
       return;
     }
     await submitUpdates(updates, 'Saved to');
@@ -385,6 +392,9 @@ export async function initKeySetup({
     );
   });
 
+  const onLocaleChange = () => render(status);
+  documentRef?.addEventListener?.('gev:locale-change', onLocaleChange);
+
   render(status);
 
   // Re-entry for a fully-keyed setup, demos, and support: ?setup=1 opens the
@@ -405,6 +415,7 @@ export async function initKeySetup({
     chip.removeEventListener('click', openDialog);
     closeButton?.removeEventListener('click', close);
     applyButton?.removeEventListener('click', onApply);
+    documentRef?.removeEventListener?.('gev:locale-change', onLocaleChange);
   };
   return { open: openDialog, close, render, destroy };
 }

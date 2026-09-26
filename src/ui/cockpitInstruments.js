@@ -21,6 +21,7 @@ import {
   COCKPIT_CONTEXT_UPDATE_MS,
   setCockpitRollingValue,
 } from './cockpitPresentation.js';
+import { t } from '../i18n/index.js';
 
 export function updateHud(
   info,
@@ -127,13 +128,13 @@ export function updateHud(
   }
   if (this.aircraftMeta) {
     const feedState = this.surfaceAcquiring
-      ? 'ACQUIRING SURFACE'
+      ? t('cockpit.acquiringSurface')
       : this.surfaceFallback
-        ? 'SURFACE FALLBACK'
+        ? t('cockpit.surfaceFallback')
         : info.stale
-          ? 'STALE FEED'
-          : 'LIVE TRACK';
-    this.aircraftMeta.textContent = `${info.layerId === 'military' ? 'MILITARY' : 'COMMERCIAL'} · ${feedState} · COURSE ALIGNED`;
+          ? t('cockpit.staleFeed')
+          : t('cockpit.liveTrack');
+    this.aircraftMeta.textContent = `${info.layerId === 'military' ? t('cockpit.military') : t('cockpit.commercial')} · ${feedState} · ${t('cockpit.courseAligned')}`;
   }
   this.updateRoute(info);
   if (
@@ -164,7 +165,7 @@ export function updateRoute(info) {
   if (this.routeStatus) {
     this.routeStatus.textContent = validDestination
       ? 'ARROW · ESTIMATED DIRECTION'
-      : 'ROUTE DATA UNAVAILABLE';
+      : t('cockpit.routeUnavailable');
   }
   if (this.route) this.route.hidden = !origin && !destination;
   if (

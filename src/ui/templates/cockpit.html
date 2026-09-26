@@ -166,7 +166,7 @@
           <button id="cockpit-context-next" type="button" aria-label="Next — nearest unvisited contact in the 250 km window" title="Next — nearest unvisited contact in the 250 km window">
             <span class="material-symbols-outlined" aria-hidden="true">skip_next</span>
           </button>
-          <button id="cockpit-context-toggle" type="button" aria-label="Collapse Contact panel" aria-expanded="true" title="Collapse contact panel">
+          <button id="cockpit-context-toggle" type="button" data-i18n-attr="aria-label,title" data-i18n-aria-label="cockpit.collapseContacts" data-i18n-title="cockpit.collapseContacts" aria-label="Collapse Contact panel" aria-expanded="true" title="Collapse contact panel">
             <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
           </button>
         </nav>
@@ -207,7 +207,7 @@
       <section id="cockpit-route" class="cockpit-route-card" aria-label="Estimated flight plan" hidden>
         <div class="cockpit-route-heading">
           <span class="cockpit-route-kicker">ESTIMATED FLIGHT PLAN</span>
-          <small id="cockpit-route-status">ROUTE DATA UNAVAILABLE</small>
+          <small id="cockpit-route-status" data-i18n="cockpit.routeUnavailable">ROUTE DATA UNAVAILABLE</small>
         </div>
         <div class="cockpit-route-endpoints">
           <div class="cockpit-route-airport">
@@ -241,7 +241,7 @@
             aria-pressed="false"
             title="Cycle briefing pages automatically every 9 seconds (Signals → News → Local). Pauses while you hover or focus the panel. Live signal data refreshes continuously either way."
           >CYCLE OFF</button>
-          <button id="cockpit-signal-toggle" type="button" aria-label="Collapse cockpit briefing panel" aria-expanded="true" title="Collapse briefing panel">
+          <button id="cockpit-signal-toggle" type="button" data-i18n-attr="aria-label,title" data-i18n-aria-label="cockpit.collapseBriefing" data-i18n-title="cockpit.collapseBriefing" aria-label="Collapse cockpit briefing panel" aria-expanded="true" title="Collapse briefing panel">
             <span class="material-symbols-outlined" aria-hidden="true">right_panel_close</span>
           </button>
         </nav>
@@ -251,7 +251,7 @@
           <ol id="cockpit-signal-list" class="cockpit-signal-list" aria-live="polite"></ol>
         </section>
         <section data-cockpit-brief-page="news" aria-label="Latest regional news" hidden>
-          <div id="cockpit-news-status" class="cockpit-brief-status">ACQUIRING REGIONAL NEWS</div>
+          <div id="cockpit-news-status" class="cockpit-brief-status" data-i18n="cockpit.acquiringRegionalNews">ACQUIRING REGIONAL NEWS</div>
           <ol id="cockpit-news-list" class="cockpit-news-list" aria-live="polite"></ol>
         </section>
         <section data-cockpit-brief-page="local" aria-label="Location-based information" hidden>

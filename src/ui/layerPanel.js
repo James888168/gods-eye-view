@@ -5,6 +5,7 @@ export { layerFeedState } from '../data/feedState.js';
 import { GUIDANCE_STATUSES } from '../loadingFeedback.js';
 import { keySetupRequirement } from '../keySetupCore.mjs';
 import { createWeatherPanel } from './weatherPanel.js';
+import { getI18n, t } from '../i18n/index.js';
 const FEED_STATE_LABELS = Object.freeze({
   nominal: 'ON',
   loading: 'LOADING',
@@ -19,6 +20,7 @@ const FEED_STATE_LABELS = Object.freeze({
 const PANEL_GROUPS = [
   {
     label: 'Movement',
+    labelKey: 'layers.movement',
     ids: [
       'satellites',
       'flights',
@@ -32,10 +34,12 @@ const PANEL_GROUPS = [
   },
   {
     label: 'Cameras',
+    labelKey: 'layers.cameras',
     ids: ['cctv', 'recent-imagery'],
   },
   {
     label: 'Infrastructure',
+    labelKey: 'layers.infrastructure',
     ids: [
       'alpr-cameras',
       'military-installations',
@@ -46,10 +50,12 @@ const PANEL_GROUPS = [
   },
   {
     label: 'Events',
+    labelKey: 'layers.events',
     ids: ['rocket-launches', 'earthquakes', 'local-firms', 'fire-perimeters'],
   },
   {
     label: 'Weather',
+    labelKey: 'ui.weather',
     ids: [
       'wind',
       'weather-radar',
@@ -60,11 +66,12 @@ const PANEL_GROUPS = [
   },
   {
     label: 'Utilities',
+    labelKey: 'layers.utilities',
     ids: ['directions', 'radio'],
   },
 ];
-const PANEL_ORDER = PANEL_GROUPS.flatMap(({ label, ids }) =>
-  ids.map((id) => ({ id, label })),
+const PANEL_ORDER = PANEL_GROUPS.flatMap(({ label, labelKey, ids }) =>
+  ids.map((id) => ({ id, label, labelKey })),
 );
 const PANEL_POSITIONS = new Map(
   PANEL_ORDER.map(({ id }, index) => [id, index]),
@@ -77,9 +84,18 @@ const PANEL_LABELS = {
   'local-datacenters': 'Data Centers',
   'local-firms': 'Active Fires',
 };
+const PANEL_LABEL_KEYS = {
+  'ais-live-vessels': 'layers.liveVessels',
+  bikeshare: 'layers.bikeShare',
+  cctv: 'layers.cameras',
+  'alpr-cameras': 'layers.mappedAlprCameras',
+  'local-datacenters': 'layers.dataCenters',
+  'local-firms': 'layers.activeFires',
+};
 
 function panelLabel(layer) {
-  return PANEL_LABELS[layer.id] || layer.name;
+  const fallback = PANEL_LABELS[layer.id] || layer.name;
+  return t(PANEL_LABEL_KEYS[layer.id], fallback);
 }
 
 /**
@@ -144,6 +160,9 @@ export class LayerPanel {
     });
     this._mountRecentImagery();
     this._renderToggles();
+    getI18n().applyTranslations(
+      container?.ownerDocument || globalThis.document,
+    );
   }
   /**
    * Host the Recent Imagery readout in its rail body, like the weather
@@ -202,12 +221,16 @@ export class LayerPanel {
     let previousGroup = '';
     for (const layer of layers) {
       if (!layer.showInTogglePanel) continue;
-      const group =
-        PANEL_ORDER[PANEL_POSITIONS.get(layer.id)]?.label ?? 'Other layers';
+      const groupDescriptor = PANEL_ORDER[PANEL_POSITIONS.get(layer.id)];
+      const group = groupDescriptor?.label ?? 'Other layers';
       if (group && group !== previousGroup) {
         const heading = document.createElement('h3');
         heading.className = 'data-layer-group-heading';
-        heading.textContent = group;
+        heading.dataset.i18n = groupDescriptor?.labelKey || 'layers.other';
+        heading.textContent = t(
+          groupDescriptor?.labelKey || 'layers.other',
+          group,
+        );
         this._toggleContainer.appendChild(heading);
       }
       previousGroup = group;
@@ -226,6 +249,8 @@ export class LayerPanel {
       icon.textContent = layer.icon;
       const name = document.createElement('span');
       name.className = 'data-name';
+      if (PANEL_LABEL_KEYS[layer.id])
+        name.dataset.i18n = PANEL_LABEL_KEYS[layer.id];
       name.textContent = panelLabel(layer);
       left.appendChild(icon);
       left.appendChild(name);
@@ -330,6 +355,9 @@ export class LayerPanel {
       this._toggleContainer.appendChild(row);
     }
     this._refreshWeatherPanel();
+    const documentRef = this._toggleContainer?.ownerDocument;
+    if (documentRef?.addEventListener)
+      this._bind(documentRef, 'gev:locale-change', () => this._renderToggles());
   }
 
   _scheduleRowControlsRefresh() {

@@ -1,4 +1,5 @@
 import { createSurfaceKeyboard } from './ui/surfaceKeyboard.js';
+import { applyTranslations, t } from './i18n/index.js';
 
 // First-run mission launcher.
 //
@@ -338,6 +339,7 @@ export function initFirstRunExperience({
   const root = documentRef?.getElementById?.('first-run-launcher');
   if (!root || root.dataset.initialized === 'true') return null;
   root.dataset.initialized = 'true';
+  applyTranslations(root);
 
   if (
     !shouldShowFirstRun({
@@ -356,8 +358,32 @@ export function initFirstRunExperience({
   const environmentalTitle = root.querySelector(
     '[data-first-run-environmental-title]',
   );
-  if (environmentalTitle)
-    environmentalTitle.textContent = environmentalLabel().title;
+  const environmentalDescription = root.querySelector(
+    '[data-first-run-choice="environmental"] small',
+  );
+  const missionDescription = root.querySelector('#first-run-description');
+  const refreshEnvironmentalTitle = () => {
+    if (missionDescription)
+      missionDescription.textContent = t(
+        'firstRun.description',
+        missionDescription.textContent,
+      );
+    if (environmentalTitle)
+      environmentalTitle.textContent = t(
+        'firstRun.environmental',
+        environmentalLabel().title,
+      );
+    if (environmentalDescription)
+      environmentalDescription.textContent = t(
+        'firstRun.environmentalDescription',
+        environmentalDescription.textContent,
+      );
+  };
+  refreshEnvironmentalTitle();
+  documentRef?.addEventListener?.(
+    'gev:locale-change',
+    refreshEnvironmentalTitle,
+  );
 
   const status = root.querySelector('[data-first-run-status]');
   const suppressBox = root.querySelector('[data-first-run-suppress]');
@@ -419,6 +445,10 @@ export function initFirstRunExperience({
     root.classList.remove('visible');
     root.setAttribute('aria-hidden', 'true');
     globalThis.removeEventListener?.('resize', onViewportResize);
+    documentRef?.removeEventListener?.(
+      'gev:locale-change',
+      refreshEnvironmentalTitle,
+    );
     surfaceObserver?.disconnect();
     const remove = () => root.remove();
     root.addEventListener('transitionend', remove, { once: true });
@@ -440,7 +470,8 @@ export function initFirstRunExperience({
       button.setAttribute('aria-disabled', String(next));
     if (!status) return;
     if (next)
-      status.textContent = FIRST_RUN_MISSIONS[choice]?.busyText || 'Working…';
+      status.textContent =
+        FIRST_RUN_MISSIONS[choice]?.busyText || t('firstRun.working');
     else if (status.dataset.sticky !== 'true')
       status.textContent = defaultStatus;
   };
@@ -506,8 +537,7 @@ export function initFirstRunExperience({
     if (box) box.checked = !wanted;
     if (!status) return;
     status.dataset.sticky = 'true';
-    status.textContent =
-      'This browser is blocking storage, so that could not be saved.';
+    status.textContent = t('firstRun.storageBlocked');
   };
 
   const keyboard = createSurfaceKeyboard({

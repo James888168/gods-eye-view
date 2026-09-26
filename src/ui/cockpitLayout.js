@@ -27,6 +27,8 @@ export function scheduleContextLayout() {
   });
 }
 
+import { t } from '../i18n/index.js';
+
 export function setContextCollapsed(collapsed) {
   const wasCollapsed = this.contextCollapsed;
   this.contextCollapsed = Boolean(collapsed);
@@ -34,12 +36,14 @@ export function setContextCollapsed(collapsed) {
     this.context.dataset.collapsed = String(this.contextCollapsed);
   if (this.contextToggle) {
     const expanded = !this.contextCollapsed;
-    this.contextToggle.setAttribute('aria-expanded', String(expanded));
-    this.contextToggle.setAttribute(
-      'aria-label',
-      `${expanded ? 'Collapse' : 'Expand'} Contact panel`,
+    const englishLabel = `${expanded ? 'Collapse' : 'Expand'} Contact panel`;
+    const label = t(
+      expanded ? 'cockpit.collapseContacts' : 'cockpit.expandContacts',
+      englishLabel,
     );
-    this.contextToggle.title = `${expanded ? 'Collapse' : 'Expand'} contact panel`;
+    this.contextToggle.setAttribute('aria-expanded', String(expanded));
+    this.contextToggle.setAttribute('aria-label', label);
+    this.contextToggle.title = label;
     const icon = this.contextToggle.querySelector('.material-symbols-outlined');
     if (icon) icon.textContent = expanded ? 'chevron_left' : 'chevron_right';
   }
@@ -60,7 +64,7 @@ export function setSignalCollapsed(collapsed, { user = false } = {}) {
     this.signalToggle.setAttribute('aria-expanded', String(expanded));
     this.signalToggle.setAttribute(
       'aria-label',
-      `${expanded ? 'Collapse' : 'Expand'} cockpit briefing panel`,
+      expanded ? t('cockpit.collapseBriefing') : t('cockpit.expandBriefing'),
     );
     this.signalToggle.title = `${expanded ? 'Collapse' : 'Expand'} briefing panel`;
     const icon = this.signalToggle.querySelector('.material-symbols-outlined');

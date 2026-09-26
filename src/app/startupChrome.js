@@ -8,7 +8,9 @@ export function startApplicationChrome({
   signal,
   initializeWelcome = initFirstRunExperience,
   initializeSettings,
+  initializeLocalization,
 }) {
+  initializeLocalization?.();
   let disposed = false;
   let firstRun;
   let revealTimer;
