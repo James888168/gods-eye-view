@@ -20,6 +20,7 @@ import {
   loadDelDOTSourcesFromOpenData,
 } from './sources.js';
 import { loadTaiwanFreewaySourcesFromOpenData } from './taiwanFreeway.js';
+import { loadTaiwanHighwaySourcesFromOpenData } from './taiwanHighway.js';
 
 /** Env kill switch: unset or anything but "0" means enabled. */
 const envEnabled = (name) => String(process.env[name] || '1').trim() !== '0';
@@ -97,6 +98,11 @@ const LIVE_PACKS = [
     name: 'taiwan-freeway',
     enabled: () => envEnabled('CCTV_TAIWAN_FREEWAY_ENABLED'),
     load: loadTaiwanFreewaySourcesFromOpenData,
+  },
+  {
+    name: 'taiwan-highway',
+    enabled: () => envEnabled('CCTV_TAIWAN_HIGHWAY_ENABLED'),
+    load: loadTaiwanHighwaySourcesFromOpenData,
   },
 ];
 /**

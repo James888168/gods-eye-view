@@ -198,6 +198,9 @@ export function createCatalog({ state: layerState, services, parts, source }) {
         license: String(source.license || source.licenseNote || ''),
         credit: String(source.credit || ''),
         code: String(source.code || ''),
+        roadName: String(source.roadName || ''),
+        roadDirection: String(source.roadDirection || '').toUpperCase(),
+        locationMile: String(source.locationMile || ''),
         // Shipped precompute (see server/providers/cctv/groundHeights.js).
         groundHeights:
           source.groundHeights && typeof source.groundHeights === 'object'

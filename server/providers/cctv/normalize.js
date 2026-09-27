@@ -517,6 +517,9 @@ export function normalizeSourceItem(item) {
       item.code || String(item.name || '').toUpperCase() || item.id || '',
     ),
     sourceKind: String(item.sourceKind || item.kind || 'configured'),
+    roadName: String(item.roadName || ''),
+    roadDirection: String(item.roadDirection || '').toUpperCase(),
+    locationMile: String(item.locationMile || ''),
     // Optional CAL badge input (cctv-v2 design §3b/§9.2, additive-only per the
     // global constraints — nothing else in this file changes): hand-authored
     // file/env catalog entries may declare poseSource:'curated' so the panel

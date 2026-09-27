@@ -23,6 +23,9 @@ const sources = [
     feedType: 'mjpeg',
     url: upstreamUrl,
     sourceKind: 'taiwan-freeway',
+    roadName: '國道1號',
+    roadDirection: 'N',
+    locationMile: '10K+550',
   },
   {
     id: 'hls-camera',
@@ -123,6 +126,14 @@ test('MJPEG is served through same-origin media proxy without exposing the upstr
   const sourcesPayload = JSON.parse(sourcesResponse.text);
   assert.equal(sourcesPayload.sources.length, 3);
   assert.equal(sourcesPayload.sources[0].feedType, 'mjpeg');
+  assert.deepEqual(
+    {
+      roadName: sourcesPayload.sources[0].roadName,
+      roadDirection: sourcesPayload.sources[0].roadDirection,
+      locationMile: sourcesPayload.sources[0].locationMile,
+    },
+    { roadName: '國道1號', roadDirection: 'N', locationMile: '10K+550' },
+  );
   assert.doesNotMatch(sourcesResponse.text, /cctvn\.freeway\.gov\.tw|bmjpg/);
 
   const streamResponse = await dispatch(`/stream/${encodeURIComponent(id)}`);

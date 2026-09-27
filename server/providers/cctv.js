@@ -171,6 +171,9 @@ export function cctvProxy({ sourceRoot = process.cwd() } = {}) {
               feedType: normalizeFeedType(source.feedType),
               sourceKind:
                 source.sourceKind || (source.url ? 'configured' : 'fallback'),
+              roadName: source.roadName || '',
+              roadDirection: source.roadDirection || '',
+              locationMile: source.locationMile || '',
               poseSource: source.poseSource,
               license: source.license,
               credit: source.credit || '',

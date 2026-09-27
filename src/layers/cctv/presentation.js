@@ -132,6 +132,9 @@ export function createPresentation({
             : health?.message || '',
       sourceLabel: health?.label || camera.provider || '',
       credit: camera.credit || '',
+      roadName: camera.roadName || '',
+      roadDirection: camera.roadDirection || '',
+      locationMile: camera.locationMile || '',
       calibration: {
         ...parts.calibration.normalizeCalibration(camera.calibration),
       },
