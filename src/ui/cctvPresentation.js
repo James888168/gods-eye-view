@@ -1,4 +1,7 @@
-import { createCctvVideoSurface } from './cctvVideo.js';
+import {
+  attachCctvMjpegImageToViewer,
+  createCctvVideoSurface,
+} from './cctvVideo.js';
 export function _calBadgeLabel(badge) {
   switch (badge) {
     case 'calibrated':
@@ -165,12 +168,26 @@ export function _renderCctvState(state) {
     }
   }
 
-  const liveIntent = enabled && !!activeCamera?.isVideo;
+  const liveIntent = enabled && !!activeCamera?.isLive;
+  const mjpegImage =
+    liveIntent && activeCamera?.feedType === 'mjpeg'
+      ? this.cctv.getActiveMjpegImageElement?.() || null
+      : null;
+  if (this._cctvMjpegImage && this._cctvMjpegImage !== mjpegImage) {
+    this._cctvMjpegImage.remove();
+    this._cctvMjpegImage = null;
+  }
+  if (mjpegImage) {
+    mjpegImage.alt = this._cctvFrame?.alt || '即時攝影機影像';
+    attachCctvMjpegImageToViewer(mjpegImage, this._cctvFrameWrap);
+    this._cctvMjpegImage = mjpegImage;
+  }
   if (this._cctvVideo) {
-    this._cctvVideo.hidden = !liveIntent;
+    this._cctvVideo.hidden = !liveIntent || !!mjpegImage;
     if (this._cctvFrame) this._cctvFrame.hidden = liveIntent;
     const visible =
       liveIntent &&
+      !mjpegImage &&
       !document.hidden &&
       !this._cctvPanel?.classList.contains('collapsed');
     if (!visible || this._cctvVideoCameraId !== activeId) {
@@ -180,7 +197,9 @@ export function _renderCctvState(state) {
     this._cctvVideoCameraId = activeId;
     if (visible && !this._cctvVideoSurface) {
       this._cctvVideoSurface = createCctvVideoSurface(this._cctvVideo, () =>
-        this.cctv.getActiveVideoElement?.(),
+        activeCamera?.feedType === 'mjpeg'
+          ? this.cctv.getActiveMjpegImageElement?.()
+          : this.cctv.getActiveVideoElement?.(),
       );
     }
   }

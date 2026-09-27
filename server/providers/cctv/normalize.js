@@ -1,8 +1,15 @@
 import {
   normalizeFeedType,
   isVideoFeedType,
+  isLiveFeedType,
+  isMjpegContentType,
 } from '../../../src/sources/cctvTypes.js';
-export { normalizeFeedType, isVideoFeedType };
+export {
+  normalizeFeedType,
+  isVideoFeedType,
+  isLiveFeedType,
+  isMjpegContentType,
+};
 import { directionToHeading } from '../../../src/data/directionText.js';
 import { haversineKm } from '../common/geo.js';
 /**

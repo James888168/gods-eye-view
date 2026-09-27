@@ -95,6 +95,11 @@ export function createModel({ state: layerState, services, parts, source }) {
     return feedType === 'mp4' || feedType === 'hls' || feedType === 'webm';
   }
 
+  /** @param {string} feedType */
+  function isLiveFeedType(feedType) {
+    return feedType === 'mjpeg' || isVideoFeedType(feedType);
+  }
+
   /**
    * Coerces a value to a finite number or returns the fallback.
    * @param {*} value
@@ -546,6 +551,7 @@ export function createModel({ state: layerState, services, parts, source }) {
     angularDeltaAbs,
     normalizeFeedType,
     isVideoFeedType,
+    isLiveFeedType,
     safeNumber,
     headingFromId,
     quantize,

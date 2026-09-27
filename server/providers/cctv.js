@@ -2,6 +2,8 @@ import { createCctvCatalog } from './cctv/catalog.js';
 import {
   normalizeFeedType,
   isVideoFeedType,
+  isLiveFeedType,
+  isMjpegContentType,
   toFiniteNumber,
 } from './cctv/normalize.js';
 import {
@@ -71,7 +73,7 @@ export function cctvProxy({ sourceRoot = process.cwd() } = {}) {
     return {
       id: cameraId,
       feedType,
-      mediaUrl: isVideoFeedType(feedType)
+      mediaUrl: isLiveFeedType(feedType)
         ? `/api/cctv/media/${encodeURIComponent(cameraId)}`
         : null,
       frameUrl: `/api/cctv/frame/${encodeURIComponent(cameraId)}`,
@@ -80,6 +82,14 @@ export function cctvProxy({ sourceRoot = process.cwd() } = {}) {
         source?.sourceKind || (source?.url ? 'configured' : 'fallback'),
     };
   };
+
+  const markMjpegOffline = (cameraId, source) =>
+    setHealth(cameraId, {
+      status: 'degraded',
+      sourceKind: 'offline',
+      label: source?.provider || 'Configured source',
+      message: 'Live MJPEG unavailable',
+    });
 
   /**
    * Fetch a Google Street View static image as a fallback frame. Server-side
@@ -322,9 +332,12 @@ export function cctvProxy({ sourceRoot = process.cwd() } = {}) {
           if (!mediaUrl || !/^https?:\/\//i.test(mediaUrl)) {
             setHealth(cameraId, {
               status: 'degraded',
-              sourceKind: 'fallback',
+              sourceKind: feedType === 'mjpeg' ? 'offline' : 'fallback',
               label: source?.provider || 'No upstream URL',
-              message: 'No stream URL configured',
+              message:
+                feedType === 'mjpeg'
+                  ? 'Live MJPEG unavailable'
+                  : 'No stream URL configured',
             });
             res.writeHead(404, {
               'Content-Type': 'application/json',
@@ -372,9 +385,12 @@ export function cctvProxy({ sourceRoot = process.cwd() } = {}) {
               }
               setHealth(cameraId, {
                 status: 'degraded',
-                sourceKind: 'upstream',
+                sourceKind: feedType === 'mjpeg' ? 'offline' : 'upstream',
                 label: source?.provider || 'Configured source',
-                message: `Upstream HTTP ${upstream.status}`,
+                message:
+                  feedType === 'mjpeg'
+                    ? 'Live MJPEG unavailable'
+                    : `Upstream HTTP ${upstream.status}`,
               });
               res.writeHead(upstream.status, {
                 'Content-Type': 'application/json',
@@ -385,6 +401,21 @@ export function cctvProxy({ sourceRoot = process.cwd() } = {}) {
                   error: `Upstream returned ${upstream.status}`,
                 }),
               );
+              return;
+            }
+
+            if (feedType === 'mjpeg' && !isMjpegContentType(contentType)) {
+              try {
+                await upstream.body?.cancel();
+              } catch {
+                /* already closed */
+              }
+              markMjpegOffline(cameraId, source);
+              res.writeHead(502, {
+                'Content-Type': 'application/json',
+                'Cache-Control': 'no-store',
+              });
+              res.end(JSON.stringify({ error: 'Live MJPEG unavailable' }));
               return;
             }
 
@@ -404,18 +435,33 @@ export function cctvProxy({ sourceRoot = process.cwd() } = {}) {
             } else {
               setHealth(cameraId, {
                 status: 'ok',
-                sourceKind: isVideoFeedType(feedType) ? 'live' : 'snapshot',
+                sourceKind:
+                  feedType === 'mjpeg'
+                    ? 'live-mjpeg'
+                    : isVideoFeedType(feedType)
+                      ? 'live'
+                      : 'snapshot',
                 label: source?.provider || 'Configured source',
-                message: isVideoFeedType(feedType)
-                  ? 'Live stream connected'
-                  : 'Snapshot feed connected',
+                message:
+                  feedType === 'mjpeg'
+                    ? 'Live MJPEG connected'
+                    : isVideoFeedType(feedType)
+                      ? 'Live stream connected'
+                      : 'Snapshot feed connected',
               });
             }
 
             await proxyMediaResponse(res, upstream, {
-              sourceHeader: isVideoFeedType(feedType)
-                ? 'live-media'
-                : 'upstream-image',
+              sourceHeader:
+                feedType === 'mjpeg'
+                  ? 'live-mjpeg'
+                  : isVideoFeedType(feedType)
+                    ? 'live-media'
+                    : 'upstream-image',
+              onStreamUnavailable:
+                feedType === 'mjpeg'
+                  ? () => markMjpegOffline(cameraId, source)
+                  : undefined,
             });
             return;
           } catch (error) {
@@ -438,9 +484,12 @@ export function cctvProxy({ sourceRoot = process.cwd() } = {}) {
             console.warn('[CCTV Proxy] media fetch failed');
             setHealth(cameraId, {
               status: 'degraded',
-              sourceKind: 'upstream',
+              sourceKind: feedType === 'mjpeg' ? 'offline' : 'upstream',
               label: source?.provider || 'Configured source',
-              message: 'Media fetch failed',
+              message:
+                feedType === 'mjpeg'
+                  ? 'Live MJPEG unavailable'
+                  : 'Media fetch failed',
             });
             res.writeHead(timedOut ? 504 : 502, {
               'Content-Type': 'application/json',
@@ -481,7 +530,7 @@ export function cctvProxy({ sourceRoot = process.cwd() } = {}) {
         // (prevents SSRF via ?upstream= query parameter)
         const upstreamCandidate =
           source?.snapshotUrl ||
-          (!isVideoFeedType(normalizeFeedType(source?.feedType))
+          (!isLiveFeedType(normalizeFeedType(source?.feedType))
             ? source?.url
             : '');
 

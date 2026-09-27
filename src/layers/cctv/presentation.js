@@ -68,6 +68,16 @@ export function createPresentation({
     const camera = record.camera;
     const health = layerState._healthById.get(camera.id) || null;
     const isActive = camera.id === resolvedActiveId;
+    const liveUnavailable =
+      parts.model.normalizeFeedType(camera.feedType) === 'mjpeg' &&
+      record.projection?.liveStatus === 'offline';
+    const liveMjpegReady =
+      parts.model.normalizeFeedType(camera.feedType) === 'mjpeg' &&
+      record.projection?.liveStatus === 'live' &&
+      health?.sourceKind !== 'offline';
+    const hasFallbackFrame = ['streetview', 'synthetic', 'fallback'].includes(
+      health?.sourceKind,
+    );
     const refreshMs = isActive
       ? ACTIVE_FRAME_REFRESH_MS
       : IDLE_FRAME_REFRESH_MS;
@@ -91,15 +101,35 @@ export function createPresentation({
       mountHeightM: camera.mountHeightM,
       active: isActive,
       feedType: camera.feedType,
+      isLive:
+        parts.model.isLiveFeedType(camera.feedType) &&
+        record.projection?.mode !== 'image',
       isVideo:
         parts.model.isVideoFeedType(camera.feedType) &&
         record.projection?.mode !== 'image',
-      sourceKind:
-        health?.sourceKind ||
-        camera.sourceKind ||
-        (camera.feedConfigured ? 'configured' : 'seed'),
-      sourceStatus: health?.status || 'unknown',
-      sourceMessage: health?.message || '',
+      sourceKind: hasFallbackFrame
+        ? health.sourceKind
+        : liveUnavailable
+          ? 'offline'
+          : liveMjpegReady
+            ? 'live-mjpeg'
+            : health?.sourceKind ||
+              camera.sourceKind ||
+              (camera.feedConfigured ? 'configured' : 'seed'),
+      sourceStatus: hasFallbackFrame
+        ? health.status || 'degraded'
+        : liveUnavailable
+          ? 'degraded'
+          : liveMjpegReady
+            ? 'ok'
+            : health?.status || 'unknown',
+      sourceMessage: hasFallbackFrame
+        ? health.message || ''
+        : liveUnavailable
+          ? 'Live MJPEG unavailable'
+          : liveMjpegReady
+            ? 'Live MJPEG connected'
+            : health?.message || '',
       sourceLabel: health?.label || camera.provider || '',
       credit: camera.credit || '',
       calibration: {

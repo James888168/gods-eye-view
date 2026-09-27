@@ -19,6 +19,7 @@ import {
   loadCalgarySourcesFromOpenData,
   loadDelDOTSourcesFromOpenData,
 } from './sources.js';
+import { loadTaiwanFreewaySourcesFromOpenData } from './taiwanFreeway.js';
 
 /** Env kill switch: unset or anything but "0" means enabled. */
 const envEnabled = (name) => String(process.env[name] || '1').trim() !== '0';
@@ -91,6 +92,11 @@ const LIVE_PACKS = [
     name: 'deldot',
     enabled: () => envEnabled('CCTV_DELDOT_ENABLED'),
     load: loadDelDOTSourcesFromOpenData,
+  },
+  {
+    name: 'taiwan-freeway',
+    enabled: () => envEnabled('CCTV_TAIWAN_FREEWAY_ENABLED'),
+    load: loadTaiwanFreewaySourcesFromOpenData,
   },
 ];
 /**

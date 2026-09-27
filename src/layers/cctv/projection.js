@@ -1,4 +1,4 @@
-import { attachCctvVideo } from './videoPlayback.js';
+import { attachCctvMjpegImage, attachCctvVideo } from './videoPlayback.js';
 import * as Cesium from 'cesium';
 import {
   CCTV_PROJECTION_OVERLAY_SOURCE_ID,
@@ -177,13 +177,20 @@ export function createProjection({
     const ctx = canvas.getContext('2d', { alpha: true });
 
     const feedType = parts.model.normalizeFeedType(record.camera.feedType);
-    const mode = parts.model.isVideoFeedType(feedType) ? 'video' : 'image';
+    const mode =
+      feedType === 'mjpeg'
+        ? 'mjpeg'
+        : parts.model.isVideoFeedType(feedType)
+          ? 'video'
+          : 'image';
     const runtime = {
       mode,
       canvas,
       ctx,
       image: null,
       video: null,
+      liveStatus: feedType === 'mjpeg' ? 'connecting' : null,
+      lastMjpegDrawAt: 0,
       planeEntity: null,
       cameraId: String(record.camera.id),
       labelPosition: new Cesium.Cartesian3(),
@@ -273,6 +280,47 @@ export function createProjection({
         runtime.imageReady = false;
       };
       runtime.image = img;
+      if (mode === 'mjpeg') {
+        runtime.imageLoading = true;
+        runtime.playback = attachCctvMjpegImage(
+          img,
+          parts.frames.mediaUrlFor(record.camera),
+          {
+            onFrame: () => {
+              if (runtime.disposed || runtime.mode !== 'mjpeg') return;
+              if (runtime.liveStatus !== 'live') {
+                runtime.liveStatus = 'live';
+                const health = layerState._healthById.get(record.camera.id);
+                if (
+                  health?.sourceKind === 'offline' ||
+                  health?.status === 'degraded'
+                ) {
+                  layerState._healthById.set(record.camera.id, {
+                    ...health,
+                    status: 'ok',
+                    sourceKind: 'live-mjpeg',
+                    message: 'Live MJPEG connected',
+                    updatedAt: Date.now(),
+                  });
+                }
+                parts.presentation.notifyListeners();
+              }
+            },
+            onFailure: () => {
+              if (runtime.disposed) return;
+              runtime.liveStatus = 'offline';
+              runtime.mode = 'image';
+              runtime.imageLoading = false;
+              runtime.imageReady = false;
+              parts.frames.refreshProjectionImage(record, true);
+              parts.presentation.notifyListeners();
+              void parts.health
+                .syncHealthState(true)
+                .then(() => parts.presentation.notifyListeners());
+            },
+          },
+        );
+      }
     }
 
     // Monitor plane = the frustum's far cap: video feeds bind the video element
@@ -406,11 +454,18 @@ export function createProjection({
     return parts.selection.getActiveRecord()?.projection?.video || null;
   }
 
+  function getActiveMjpegImageElement() {
+    if (!layerState._enabled) return null;
+    const runtime = parts.selection.getActiveRecord()?.projection;
+    return runtime?.mode === 'mjpeg' ? runtime.image : null;
+  }
+
   function pauseInactiveProjectionFeeds(activeId) {
     for (const record of layerState._records) {
-      if (!record.projection?.video) continue;
+      if (!record.projection?.video && record.projection?.mode !== 'mjpeg')
+        continue;
       if (record.camera.id === activeId && layerState._enabled) {
-        record.projection.video.play().catch(() => {});
+        record.projection.video?.play().catch(() => {});
       } else {
         const runtime = record.projection;
         destroyProjectionRuntime(runtime);
@@ -424,6 +479,7 @@ export function createProjection({
   return {
     createCctvProjectionOverlayEntry,
     getActiveVideoElement,
+    getActiveMjpegImageElement,
     updatePlanePlacement,
     clearProjectionOverlay,
     setPlaneVisible,

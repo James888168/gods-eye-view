@@ -83,29 +83,53 @@ export function _settleCctvFrame(token, src, ok) {
   syncBadge();
 }
 
-export function _syncCctvSourceBadge(activeCamera, enabled) {
-  if (!this._cctvSourceBadge) return;
-  if (!enabled || !activeCamera) {
-    this._cctvSourceBadge.textContent = 'SOURCE · UNKNOWN';
-    this._cctvSourceBadge.dataset.frameState = 'idle';
-    return;
+export function formatCctvSourceBadge(
+  activeCamera,
+  enabled,
+  { loading = false, error = false, hasDisplayedFrame = false } = {},
+) {
+  if (!enabled || !activeCamera) return 'SOURCE · UNKNOWN';
+  const kind = String(activeCamera.sourceKind || '').toLowerCase();
+  const status = String(activeCamera.sourceStatus || 'unknown').toLowerCase();
+  const feedType = String(activeCamera.feedType || '').toLowerCase();
+  if (feedType === 'mjpeg') {
+    if (['streetview', 'synthetic', 'fallback'].includes(kind))
+      return 'FALLBACK · LIVE UNAVAILABLE';
+    if (kind === 'live-mjpeg' && status === 'ok') return 'LIVE MJPEG';
+    if (kind === 'offline' || status === 'degraded')
+      return 'OFFLINE · LIVE UNAVAILABLE';
+    if (error && !hasDisplayedFrame) return 'OFFLINE · LIVE UNAVAILABLE';
+    return 'LIVE MJPEG · CONNECTING';
   }
-  const hasDisplayedFrame =
-    this._cctvFrameWrap?.classList.contains('has-frame');
-  if (this._cctvFrame?.dataset.loading === 'true' && !hasDisplayedFrame) {
-    this._cctvSourceBadge.textContent = 'FRAME · LOADING';
-    this._cctvSourceBadge.dataset.frameState = 'loading';
-    return;
-  }
-  if (this._cctvFrame?.dataset.error === 'true' && !hasDisplayedFrame) {
-    this._cctvSourceBadge.textContent = 'FRAME · UNAVAILABLE';
-    this._cctvSourceBadge.dataset.frameState = 'error';
-    return;
-  }
-  const kind = String(
+  if (loading && !hasDisplayedFrame) return 'FRAME · LOADING';
+  if (error && !hasDisplayedFrame) return 'FRAME · UNAVAILABLE';
+  if (kind === 'snapshot' && status === 'ok') return 'SNAPSHOT';
+  if (['streetview', 'synthetic', 'fallback'].includes(kind)) return 'FALLBACK';
+  if (kind === 'offline' || status === 'degraded') return 'OFFLINE';
+  const source = String(
     activeCamera.sourceKind || activeCamera.feedType || 'unknown',
   ).toUpperCase();
-  const status = String(activeCamera.sourceStatus || 'unknown').toUpperCase();
-  this._cctvSourceBadge.textContent = `${kind} · ${status}`;
-  this._cctvSourceBadge.dataset.frameState = 'ready';
+  return `${source} · ${status.toUpperCase()}`;
+}
+
+export function _syncCctvSourceBadge(activeCamera, enabled) {
+  if (!this._cctvSourceBadge) return;
+  const hasDisplayedFrame =
+    this._cctvFrameWrap?.classList.contains('has-frame') || false;
+  const loading = this._cctvFrame?.dataset.loading === 'true';
+  const error = this._cctvFrame?.dataset.error === 'true';
+  const text = formatCctvSourceBadge(activeCamera, enabled, {
+    loading,
+    error,
+    hasDisplayedFrame,
+  });
+  this._cctvSourceBadge.textContent = text;
+  this._cctvSourceBadge.dataset.frameState =
+    text === 'SOURCE · UNKNOWN'
+      ? 'idle'
+      : text.startsWith('FRAME · LOADING')
+        ? 'loading'
+        : text.startsWith('OFFLINE') || text.startsWith('FRAME · UNAVAILABLE')
+          ? 'error'
+          : 'ready';
 }

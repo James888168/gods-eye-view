@@ -1,4 +1,45 @@
 /** One decoder per active camera; both surfaces consume this video element. */
+/** Attach a browser-native multipart MJPEG image to the existing CCTV player. */
+export function attachCctvMjpegImage(
+  image,
+  url,
+  { onFailure = () => {}, onFrame = () => {}, maxReconnects = 3 } = {},
+) {
+  let disposed = false;
+  let reconnects = 0;
+  // The existing projection runtime historically marked every image as
+  // `crossOrigin=anonymous` for canvas use. The CCTV media proxy is same-origin
+  // and intentionally does not emit CORS headers; clear that mode before the
+  // browser opens the multipart connection.
+  image.removeAttribute?.('crossorigin');
+  const handleLoad = () => {
+    reconnects = 0;
+    onFrame();
+  };
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    image.removeEventListener('load', handleLoad);
+    image.removeEventListener('error', fail);
+    image.removeAttribute('src');
+  };
+  const fail = () => {
+    if (disposed) return;
+    if (reconnects < Math.max(0, Number(maxReconnects) || 0)) {
+      reconnects += 1;
+      const separator = url.includes('?') ? '&' : '?';
+      image.src = `${url}${separator}mjpegRetry=${reconnects}`;
+      return;
+    }
+    dispose();
+    onFailure();
+  };
+  image.addEventListener('load', handleLoad);
+  image.addEventListener('error', fail);
+  image.src = url;
+  return { dispose };
+}
+
 export function attachCctvVideo(
   video,
   url,

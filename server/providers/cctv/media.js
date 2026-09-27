@@ -107,6 +107,8 @@ export function toReadable(body) {
  * @param {number} [opts.idleTimeoutMs=CCTV_MEDIA_IDLE_TIMEOUT_MS] - Silence
  *   allowed between upstream chunks before the stream is released. Injectable
  *   only to keep the deadline unit-testable.
+ * @param {Function} [opts.onStreamUnavailable] - Called when a relayed stream
+ *   ends, errors, or stops sending bytes before the viewer disconnects.
  */
 export async function proxyMediaResponse(
   res,
@@ -114,6 +116,7 @@ export async function proxyMediaResponse(
   {
     sourceHeader = 'upstream',
     idleTimeoutMs = CCTV_MEDIA_IDLE_TIMEOUT_MS,
+    onStreamUnavailable = () => {},
   } = {},
 ) {
   const contentType =
@@ -157,6 +160,7 @@ export async function proxyMediaResponse(
   if (!stream) {
     const buf = Buffer.from(await upstream.arrayBuffer());
     res.end(buf);
+    onStreamUnavailable();
     return;
   }
 
@@ -171,9 +175,16 @@ export async function proxyMediaResponse(
     clearTimeout(idleTimer);
     idleTimer = null;
   };
+  let unavailableReported = false;
+  const reportUnavailable = () => {
+    if (unavailableReported) return;
+    unavailableReported = true;
+    onStreamUnavailable();
+  };
 
   stream.on('error', () => {
     clearIdleDeadline();
+    reportUnavailable();
     if (!res.writableEnded) res.end();
   });
 
@@ -211,6 +222,7 @@ export async function proxyMediaResponse(
       return;
     }
     releaseUpstream();
+    reportUnavailable();
     if (!res.writableEnded) res.end();
   };
   res.once('close', () => {
@@ -221,6 +233,7 @@ export async function proxyMediaResponse(
   stream.once('end', () => {
     clearIdleDeadline();
     released = true;
+    reportUnavailable();
   });
   armIdleDeadline();
   stream.pipe(res);

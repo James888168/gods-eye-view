@@ -308,6 +308,34 @@ export function createFrames({ state: layerState, services, parts, source }) {
       return;
     }
 
+    if (runtime.mode === 'mjpeg') {
+      const image = runtime.image;
+      const now = Date.now();
+      if (
+        image?.complete &&
+        image.naturalWidth > 0 &&
+        image.naturalHeight > 0 &&
+        now - runtime.lastMjpegDrawAt >= 1000 / 15
+      ) {
+        runtime.ctx.clearRect(
+          0,
+          0,
+          PROJECTION_CANVAS_WIDTH,
+          PROJECTION_CANVAS_HEIGHT,
+        );
+        runtime.ctx.drawImage(
+          image,
+          0,
+          0,
+          PROJECTION_CANVAS_WIDTH,
+          PROJECTION_CANVAS_HEIGHT,
+        );
+        runtime.lastMjpegDrawAt = now;
+        runtime.canvasStamp = (runtime.canvasStamp || 0) + 1;
+      }
+      return;
+    }
+
     refreshProjectionImage(record);
     if (runtime.image && runtime.imageReady) {
       if (runtime.drawnImageStamp !== runtime.imageStamp) {

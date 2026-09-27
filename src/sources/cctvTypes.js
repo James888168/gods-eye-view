@@ -26,3 +26,15 @@ export function normalizeFeedType(value) {
 export function isVideoFeedType(feedType) {
   return feedType === 'mp4' || feedType === 'webm' || feedType === 'hls';
 }
+
+/** @param {string} feedType */
+export function isLiveFeedType(feedType) {
+  return feedType === 'mjpeg' || isVideoFeedType(feedType);
+}
+
+/** @param {string} contentType */
+export function isMjpegContentType(contentType) {
+  return /^multipart\/x-mixed-replace(?:\s*;|$)/i.test(
+    String(contentType || '').trim(),
+  );
+}

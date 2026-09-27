@@ -64,6 +64,7 @@ export function createCctvLayer({ services, source }) {
       createCctvProjectionOverlayEntry:
         parts.projection.createCctvProjectionOverlayEntry,
       getActiveVideoElement: parts.projection.getActiveVideoElement,
+      getActiveMjpegImageElement: parts.projection.getActiveMjpegImageElement,
       setCctvCardPresentationOptions:
         parts.cards.setCctvCardPresentationOptions,
       surfaceRegimeKey: parts.ground.surfaceRegimeKey,
