@@ -72,10 +72,13 @@ export function createGeminiAudioPipeline({
 
     source = inputContext.createMediaStreamSource(stream);
     captureNode = new AudioWorkletNode(inputContext, CAPTURE_PROCESSOR_NAME);
+    const captureContext = inputContext;
     captureNode.port.onmessage = ({ data }) => {
+      if (inputContext !== captureContext || captureContext.state === 'closed')
+        return;
       onInputChunk?.({
         data: toBase64(data),
-        mimeType: `audio/pcm;rate=${inputContext.sampleRate}`,
+        mimeType: `audio/pcm;rate=${captureContext.sampleRate}`,
       });
     };
     silenceGain = inputContext.createGain();

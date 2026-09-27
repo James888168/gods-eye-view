@@ -570,6 +570,102 @@ test('move_camera and fly_route validate first, then use the shared camera autho
   interruptCameraMotion('test-cleanup');
 });
 
+test('orbit_around_target uses the selected target and finite defaults', async () => {
+  globalThis.window = globalThis.window || { clearTimeout, setTimeout, requestIdleCallback: null };
+  const { order, viewer, styleManager } = createVoiceNavigationHarness();
+  const target = { id: 'selected-poi' };
+  const orbitCalls = [];
+  styleManager._currentTarget = target;
+  styleManager.orbitController = {
+    startFiniteOrbit(options) {
+      orbitCalls.push(options);
+      return Promise.resolve({ completed: true, degrees: options.degrees, duration: options.duration });
+    },
+    stop() {},
+  };
+  const runner = createGevActionRunner({
+    viewer,
+    styleManager,
+    dataManager: { layers: new Map(), getAll: () => [] },
+  });
+
+  const result = await runner('orbit_around_target');
+
+  assert.equal(result.ok, true);
+  assert.equal(result.action, 'orbit_around_target');
+  assert.deepEqual(orbitCalls, [
+    { target, degrees: 360, duration: 8 },
+  ]);
+  assert.deepEqual(order, ['stamp:target', 'release', 'cancel']);
+});
+
+test('orbit_around_target flies a query first and then uses the viewport target', async () => {
+  const target = Cesium.Cartesian3.fromDegrees(121.5645, 25.0339, 20);
+  const searchCalls = [];
+  const orbitCalls = [];
+  const position = Cesium.Cartesian3.fromDegrees(121.56, 25.03, 900);
+  const viewer = {
+    trackedEntity: undefined,
+    clock: { onTick: { addEventListener: () => () => {} } },
+    scene: {
+      canvas: {
+        clientWidth: 100,
+        clientHeight: 100,
+        addEventListener() {},
+        removeEventListener() {},
+      },
+      pickPositionSupported: false,
+      tweens: [],
+    },
+    camera: {
+      positionWC: position,
+      positionCartographic: Cesium.Cartographic.fromCartesian(position),
+      heading: 0,
+      pitch: -0.7,
+      moveEnd: { addEventListener() {} },
+      cancelFlight() {},
+      pickEllipsoid() { return target; },
+      lookAtTransform() {},
+    },
+  };
+  const styleManager = {
+    runImmediateNavigation(_noun, navigate) {
+      return navigate();
+    },
+    orbitController: {
+      startFiniteOrbit(options) {
+        orbitCalls.push(options);
+        return Promise.resolve({ completed: true });
+      },
+      stop() {},
+    },
+  };
+  const runner = createActionRunner({
+    viewer,
+    styleManager,
+    dataManager: { layers: new Map(), getAll: () => [] },
+    placeSearch: {},
+    searchNavigation: async (_viewer, query, options) => {
+      searchCalls.push(query);
+      options.onStart?.();
+      options.onComplete?.();
+      return { label: query, navigationMode: 'precise-place', rangeM: 250 };
+    },
+  });
+
+  const result = await runner('orbit_around_target', {
+    query: '台北 101',
+    duration: 10,
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(searchCalls, ['台北 101']);
+  assert.equal(orbitCalls.length, 1);
+  assert.equal(orbitCalls[0].target, target);
+  assert.equal(orbitCalls[0].degrees, 360);
+  assert.equal(orbitCalls[0].duration, 10);
+});
+
 test('a chained orbit preserves its current destination flight while still stamping authority', async () => {
   globalThis.window = globalThis.window || { clearTimeout, setTimeout, requestIdleCallback: null };
   const { order, viewer, styleManager } = createVoiceNavigationHarness();

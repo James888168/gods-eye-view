@@ -24,6 +24,7 @@ export const zhTW = {
   'voice.provider': '語音服務提供者',
   'voice.gemini': 'Gemini Live',
   'voice.openai': 'OpenAI Realtime',
+  'voice.unsupportedAction': '目前這個操作尚未支援。',
   'ui.collapsePanel': '收合面板',
   'panel.expand': '展開',
   'panel.collapse': '收合',

@@ -958,6 +958,15 @@ export function createGevActionRunner({
       });
     }
 
+    if (name === 'orbit_around_target') {
+      return orbitAroundTarget(viewer, styleManager, args, {
+        placeSearch,
+        searchNavigation,
+        signal: runOptions.signal,
+        isCurrent: current,
+      });
+    }
+
     if (name === 'adjust_camera_zoom') {
       return adjustCameraZoom(viewer, args);
     }
@@ -3055,6 +3064,123 @@ async function flyToRequestedLocation(
   throw new Error(
     'fly_to_location needs a locationId, query, or latitude/longitude',
   );
+}
+
+async function orbitAroundTarget(
+  viewer,
+  styleManager,
+  args = {},
+  { placeSearch, searchNavigation, signal, isCurrent } = {},
+) {
+  const query = String(args.query || '').trim();
+  let target = query ? null : styleManager?._currentTarget || null;
+
+  if (query) {
+    const destination = await flyToRequestedLocation(
+      viewer,
+      {
+        query,
+        waitForArrival: true,
+      },
+      {
+        placeSearch,
+        searchNavigation,
+        signal,
+        runImmediate:
+          typeof styleManager?.runImmediateLocationNavigation === 'function'
+            ? (navigate) =>
+                styleManager.runImmediateLocationNavigation(navigate)
+            : null,
+        beginDeferred:
+          typeof styleManager?.beginDeferredLocationNavigation === 'function'
+            ? () => styleManager.beginDeferredLocationNavigation()
+            : null,
+        reassertDeferred:
+          typeof styleManager?.reassertDeferredLocationNavigation === 'function'
+            ? (generation) =>
+                styleManager.reassertDeferredLocationNavigation(generation)
+            : null,
+        onStart: () => {
+          if (typeof styleManager?.beginLocationNavigation === 'function') {
+            styleManager.beginLocationNavigation();
+            return;
+          }
+          interruptCameraMotion('nav:orbit_around_target');
+        },
+      },
+    );
+    if (destination?.ok !== true) {
+      return {
+        ...(destination || {
+          ok: false,
+          error: `Could not find ${query}`,
+        }),
+        action: 'orbit_around_target',
+      };
+    }
+    if ((typeof isCurrent === 'function' && !isCurrent()) || signal?.aborted) {
+      return {
+        ok: false,
+        action: 'orbit_around_target',
+        cancelled: true,
+        error: 'Orbit request was cancelled before the destination arrived',
+      };
+    }
+    target = getViewTargetCartesian(viewer);
+  }
+
+  // A selected POI is the preferred target. If no POI is selected, use the
+  // current camera target as the final viewport-center fallback.
+  target ||= getViewTargetCartesian(viewer);
+  if (!target) {
+    return {
+      ok: false,
+      action: 'orbit_around_target',
+      error: 'No current target is available to orbit',
+    };
+  }
+
+  const orbitController = styleManager?.orbitController;
+  if (typeof orbitController?.startFiniteOrbit !== 'function') {
+    return {
+      ok: false,
+      action: 'orbit_around_target',
+      error: 'Camera orbit is unavailable in the current view',
+    };
+  }
+
+  const degrees = clampNumber(args.degrees, 1, 3600, 360);
+  const duration = clampNumber(args.duration, 0.5, 120, 8);
+  const orbitOptions = { target, degrees, duration };
+  if (styleManager?._currentPoi?.alt != null)
+    orbitOptions.radius = styleManager._currentPoi.alt;
+  if (styleManager?._currentPoi?.pitch != null)
+    orbitOptions.pitch = styleManager._currentPoi.pitch;
+  const result = await runManagedVoiceNavigation(
+    styleManager,
+    'target',
+    'orbit_around_target',
+    () => orbitController.startFiniteOrbit(orbitOptions),
+  );
+  if (result?.completed !== true) {
+    return {
+      ok: false,
+      action: 'orbit_around_target',
+      cancelled: result?.cancelled === true,
+      degrees,
+      duration,
+      error: result?.cancelled
+        ? 'Orbit was cancelled'
+        : result?.error || 'Orbit did not complete',
+    };
+  }
+  return {
+    ok: true,
+    action: 'orbit_around_target',
+    target: query || 'current target',
+    degrees,
+    duration,
+  };
 }
 
 function normalizeLocationId(value) {

@@ -912,6 +912,35 @@ function freeze(value) {
 /** Immutable action names and argument schemas, without model-facing wording. */
 export const GEV_ACTION_SCHEMAS = freeze(schemas);
 
+/** Gemini-only additions; kept separate so OpenAI Realtime remains unchanged. */
+export const GEMINI_ACTION_SCHEMAS = freeze([
+  {
+    name: 'orbit_around_target',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        query: {
+          type: 'string',
+          maxLength: 160,
+        },
+        degrees: {
+          type: 'number',
+          minimum: 1,
+          maximum: 3600,
+          default: 360,
+        },
+        duration: {
+          type: 'number',
+          minimum: 0.5,
+          maximum: 120,
+          default: 8,
+        },
+      },
+    },
+  },
+]);
+
 /** Build independent function-tool records with description-only metadata. */
 export function createActionTools(descriptions = {}) {
   for (const name of Object.keys(descriptions)) {

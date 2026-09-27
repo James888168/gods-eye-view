@@ -25,6 +25,7 @@ export const en = {
   'voice.provider': 'Voice provider',
   'voice.gemini': 'Gemini Live',
   'voice.openai': 'OpenAI Realtime',
+  'voice.unsupportedAction': 'This action is not supported yet.',
   'ui.collapsePanel': 'Collapse panel',
   'panel.expand': 'Expand',
   'panel.collapse': 'Collapse',

@@ -1,9 +1,12 @@
 import { createGeminiLiveTokenHandler } from './gemini/live-token.js';
+import { createGeminiCommandHandler } from './gemini/command.js';
 
-export function geminiLiveProxy({ liveToken = {} } = {}) {
+export function geminiLiveProxy({ liveToken = {}, command = {} } = {}) {
   const tokenHandler = createGeminiLiveTokenHandler(liveToken);
+  const commandHandler = createGeminiCommandHandler(command);
   function install(middlewares) {
     middlewares.use('/api/gemini/live-token', tokenHandler);
+    middlewares.use('/api/gemini/command', commandHandler);
   }
 
   return {
@@ -16,3 +19,5 @@ export function geminiLiveProxy({ liveToken = {} } = {}) {
     },
   };
 }
+
+export { createGeminiCommandHandler } from './gemini/command.js';
