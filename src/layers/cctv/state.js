@@ -19,6 +19,18 @@ export function createState({ services }) {
 
   layerState._records = [];
 
+  // Full catalog data stays in memory so an explicit nearby refresh never
+  // re-fetches provider feeds. Runtime records are rebuilt from this catalog.
+  layerState._catalog = [];
+
+  layerState._nearbyActive = false;
+
+  layerState._nearbyCenter = null;
+
+  layerState._nearbyDistances = new Map();
+
+  layerState._hueIndexById = new Map();
+
   layerState._recordById = new Map();
 
   layerState._coverageEntities = [];

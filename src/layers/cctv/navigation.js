@@ -33,6 +33,38 @@ export function createNavigation({
     return best?.id || null;
   }
 
+  /** Read the current Cesium viewport center, with a camera-position fallback. */
+  function viewportCenter() {
+    const viewer = layerState._viewer;
+    if (!viewer?.camera) return null;
+    const canvas = viewer.scene?.canvas;
+    const width = canvas?.clientWidth || canvas?.width || 0;
+    const height = canvas?.clientHeight || canvas?.height || 0;
+    if (
+      width > 0 &&
+      height > 0 &&
+      typeof viewer.camera.pickEllipsoid === 'function'
+    ) {
+      const cartesian = viewer.camera.pickEllipsoid(
+        new Cesium.Cartesian2(width / 2, height / 2),
+        viewer.scene?.globe?.ellipsoid,
+      );
+      if (cartesian) {
+        const carto = Cesium.Cartographic.fromCartesian(cartesian);
+        return {
+          lat: Cesium.Math.toDegrees(carto.latitude),
+          lon: Cesium.Math.toDegrees(carto.longitude),
+        };
+      }
+    }
+    const carto = viewer.camera.positionCartographic;
+    if (!carto) return null;
+    return {
+      lat: Cesium.Math.toDegrees(carto.latitude),
+      lon: Cesium.Math.toDegrees(carto.longitude),
+    };
+  }
+
   /**
    * Flies the Cesium viewer camera to frame the specified CCTV camera,
    * looking along its heading from above.
@@ -149,6 +181,7 @@ export function createNavigation({
   }
   return {
     nearestCameraIdToViewer,
+    viewportCenter,
     focusCctvRecord,
     focusCamera,
     maybeAutoHop,

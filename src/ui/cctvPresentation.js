@@ -68,7 +68,10 @@ export function _renderCctvState(state) {
       for (const camera of cameras) {
         const option = document.createElement('option');
         option.value = camera.id;
-        option.textContent = `${camera.city} · ${camera.name}`;
+        const distance = Number.isFinite(camera.distanceKm)
+          ? ` · ${camera.distanceKm.toFixed(1)} km`
+          : '';
+        option.textContent = `${camera.city} · ${camera.name}${distance}`;
         this._cctvSelect.appendChild(option);
       }
     }
@@ -84,6 +87,7 @@ export function _renderCctvState(state) {
   }
 
   for (const btn of [
+    this._cctvNearbyBtn,
     this._cctvNearestBtn,
     this._cctvPrevBtn,
     this._cctvNextBtn,
@@ -157,11 +161,18 @@ export function _renderCctvState(state) {
       const calBadge = activeCamera.calBadge
         ? this._calBadgeLabel(activeCamera.calBadge)
         : '';
+      const distance = Number.isFinite(activeCamera.distanceKm)
+        ? ` · ${activeCamera.distanceKm.toFixed(1)} km`
+        : '';
       const projLabel = state?.showProjection !== false ? 'MONITOR' : 'OFF';
-      this._cctvMeta.textContent = `${activeCamera.city} · HDG ${Math.round(activeCamera.headingDeg)}° · FOV ${Math.round(activeCamera.fovDeg)}° · RANGE ${Math.round(activeCamera.rangeM)}m · ${projLabel}${calBadge ? ` · ${calBadge}` : ''} · ${provider}${credit}${statusMsg}`;
+      this._cctvMeta.textContent = `${activeCamera.city}${distance} · HDG ${Math.round(activeCamera.headingDeg)}° · FOV ${Math.round(activeCamera.fovDeg)}° · RANGE ${Math.round(activeCamera.rangeM)}m · ${projLabel}${calBadge ? ` · ${calBadge}` : ''} · ${provider}${credit}${statusMsg}`;
     } else if (cameras.length > 0) {
       this._cctvMeta.textContent = enabled
-        ? `${cameras.length} cameras loaded · click a camera to activate`
+        ? `${
+            state?.nearbyActive
+              ? `${cameras.length} nearby cameras`
+              : `${cameras.length} cameras loaded`
+          } · click a camera to activate`
         : `${cameras.length} cameras loaded · enable CCTV to activate`;
     } else {
       this._cctvMeta.textContent = 'Enable CCTV to load camera intersections';

@@ -23,6 +23,18 @@ export function _initCctvPanel() {
     );
   });
 
+  this.listen(this._cctvNearbyBtn, 'click', async () => {
+    const generation = ++this._actionGeneration;
+    if (!(await this.actions.toggleEnabled(true))) return;
+    if (
+      this.destroyed ||
+      generation !== this._actionGeneration ||
+      !this.actions.isEnabled()
+    )
+      return;
+    await this.cctv.showNearby?.();
+  });
+
   this.listen(this._cctvPrevBtn, 'click', async () => {
     const generation = ++this._actionGeneration;
     const activeId = this._cctvState?.activeCameraId;

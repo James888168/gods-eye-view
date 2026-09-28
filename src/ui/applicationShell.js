@@ -949,6 +949,7 @@ export class StyleManager extends ShellFacade {
         _cctvVideo: this._cctvVideo,
         _cctvMeta: this._cctvMeta,
         _cctvNearestBtn: this._cctvNearestBtn,
+        _cctvNearbyBtn: this._cctvNearbyBtn,
         _cctvNextBtn: this._cctvNextBtn,
         _cctvPanel: this._cctvPanel,
         _cctvPrevBtn: this._cctvPrevBtn,

@@ -5,6 +5,7 @@ import {
   DEFAULT_CAMERA_CALIBRATION,
   CALIBRATION_RANGE_FLOOR_M,
 } from './policy.js';
+import { CCTV_NEARBY_LIMIT, selectNearbyCameras } from './nearby.js';
 
 export function createControls({ state: layerState, services, parts, source }) {
   const { holdContinuousRender, releaseContinuousRender } = services.render;
@@ -183,6 +184,10 @@ export function createControls({ state: layerState, services, parts, source }) {
         calibrationMode: layerState._calibrationMode,
         autoHop: layerState._autoHop,
         autoHopSec: layerState._autoHopSec,
+        nearbyActive: layerState._nearbyActive,
+        nearbyCenter: layerState._nearbyCenter
+          ? { ...layerState._nearbyCenter }
+          : null,
         selectedCameraId: active?.camera.id || null,
         calibration: active?.camera
           ? {
@@ -239,6 +244,8 @@ export function createControls({ state: layerState, services, parts, source }) {
     getStats() {
       return {
         count: layerState._count,
+        catalogCount: layerState._catalog.length,
+        nearbyActive: layerState._nearbyActive,
         lastUpdate: layerState._lastUpdate,
         error: layerState._lastError,
         loading: layerState._geoLoading,
@@ -351,6 +358,47 @@ export function createControls({ state: layerState, services, parts, source }) {
         parts.navigation.focusCamera(nearest, options.durationSec || 1.8);
       }
       return nearest;
+    },
+
+    /**
+     * Replaces the rendered CCTV set with the twenty nearest catalog cameras
+     * around the current Cesium viewport center. Provider feeds are not fetched
+     * here; the already-loaded catalog is filtered in memory.
+     * @param {{center?:{lat:number,lon:number},limit?:number}} [options]
+     * @returns {Promise<{center:Object|null,count:number,cameras:Object[]}>}
+     */
+    async showNearby(options = {}) {
+      const center = options.center || parts.navigation.viewportCenter();
+      const limit = Math.min(
+        CCTV_NEARBY_LIMIT,
+        Math.max(0, Math.floor(Number(options.limit) || CCTV_NEARBY_LIMIT)),
+      );
+      const selected = selectNearbyCameras(layerState._catalog, center, {
+        limit,
+        distanceFor: parts.model.haversineKm,
+      });
+      const distances = new Map(
+        selected.map(({ camera, distanceKm }) => [camera.id, distanceKm]),
+      );
+      layerState._nearbyActive = true;
+      layerState._nearbyCenter = center
+        ? { lat: Number(center.lat), lon: Number(center.lon) }
+        : null;
+      parts.lifecycle.replaceRuntimeRecords(
+        selected.map(({ camera }) => camera),
+        { distances },
+      );
+      await parts.health.syncHealthState(true);
+      parts.presentation.notifyListeners();
+      return {
+        center: layerState._nearbyCenter
+          ? { ...layerState._nearbyCenter }
+          : null,
+        count: layerState._records.length,
+        cameras: layerState._records.map((record) =>
+          parts.presentation.getPublicCameraState(record),
+        ),
+      };
     },
   };
 

@@ -88,6 +88,9 @@ export function createPresentation({
       provider: camera.provider,
       lat: camera.lat,
       lon: camera.lon,
+      distanceKm: Number.isFinite(camera.nearbyDistanceKm)
+        ? camera.nearbyDistanceKm
+        : null,
       headingDeg: camera.headingDeg,
       // Bearing provenance (#639): the pack's confidence flag plus the derived
       // "is this a synthetic guess" bit (calibration-aware), so UI consumers
@@ -186,6 +189,12 @@ export function createPresentation({
       autoHop: layerState._autoHop,
       autoHopSuspended: layerState._autoHopSuspended,
       autoHopSec: layerState._autoHopSec,
+      nearbyActive: layerState._nearbyActive,
+      nearbyCenter: layerState._nearbyCenter
+        ? { ...layerState._nearbyCenter }
+        : null,
+      nearbyCount: layerState._nearbyActive ? layerState._records.length : 0,
+      catalogCount: layerState._catalog.length,
       count: layerState._count,
       lastUpdate: layerState._lastUpdate,
       error: layerState._lastError,

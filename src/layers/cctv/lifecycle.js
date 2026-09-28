@@ -31,6 +31,11 @@ export function createLifecycle({
     parts.projection.clearProjectionOverlay();
     layerState._records = [];
     layerState._recordById = new Map();
+    layerState._catalog = [];
+    layerState._nearbyActive = false;
+    layerState._nearbyCenter = null;
+    layerState._nearbyDistances = new Map();
+    layerState._hueIndexById = new Map();
     layerState._healthById = new Map();
     layerState._count = 0;
     layerState._lastUpdate = null;
@@ -44,6 +49,99 @@ export function createLifecycle({
     // Task 5: the applied-regime tracker is record-set-scoped — a fresh init
     // recomputes it against the then-current scene.
     layerState._lastAppliedRegime = null;
+  }
+
+  /** Create one Cesium-backed runtime record for a catalog camera. */
+  function createRuntimeRecord(camera, groundPrior = null) {
+    const priorGround = Number.isFinite(groundPrior?.ellipsoid)
+      ? groundPrior.ellipsoid
+      : Number(camera.groundElevationM) || 0;
+    camera.absoluteHeightM = priorGround + camera.mountHeightM;
+    const position = Cesium.Cartesian3.fromDegrees(
+      camera.lon,
+      camera.lat,
+      camera.absoluteHeightM,
+    );
+    const billboard = layerState._billboards.add({
+      id: camera.id,
+      image: CAMERA_ICON,
+      position,
+      color: IDLE_CAMERA_COLOR,
+      width: 24,
+      height: 24,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      scaleByDistance: new Cesium.NearFarScalar(350, 1.25, 4_000_000, 0.42),
+    });
+    return {
+      camera,
+      position,
+      billboard,
+      coverageEntities: [],
+      projection: null,
+      groundPrior,
+      groundResolved: {},
+      groundSamples: {},
+      frustumGeometry: null,
+      frustumPositions: null,
+      probeClampRangeM: null,
+      viewshedColors: viewshedColors(
+        cameraHue(layerState._hueIndexById.get(camera.id) ?? 0),
+      ),
+      viewshedPrimitive: null,
+      viewshedActiveTint: false,
+    };
+  }
+
+  /** Replace the rendered record set without touching the provider catalog. */
+  function replaceRuntimeRecords(cameras, { distances = new Map() } = {}) {
+    const viewer = layerState._viewer;
+    if (!viewer || viewer.isDestroyed?.()) return false;
+    const wasEnabled = layerState._enabled;
+    const previousActiveId = layerState._activeCameraId;
+    parts.geometryQueue.stopGeometryLoadQueue();
+    parts.cards.teardownAmbientCards();
+    parts.projection.clearProjectionOverlay();
+    parts.geometry.destroyCoverageEntities();
+    if (layerState._billboards) {
+      viewer.scene.primitives.remove(layerState._billboards);
+      layerState._billboards = null;
+    }
+    layerState._billboards = new Cesium.BillboardCollection();
+    viewer.scene.primitives.add(layerState._billboards);
+    registerSpriteCollection('cctv', layerState._billboards);
+    layerState._records = [];
+    layerState._recordById = new Map();
+    layerState._healthById = new Map();
+    layerState._nearbyDistances = distances;
+    for (const camera of Array.isArray(cameras) ? cameras : []) {
+      const distanceKm = distances.get(camera.id);
+      if (Number.isFinite(distanceKm)) camera.nearbyDistanceKm = distanceKm;
+      else delete camera.nearbyDistanceKm;
+      const record = createRuntimeRecord(camera);
+      layerState._records.push(record);
+      layerState._recordById.set(camera.id, record);
+    }
+    layerState._count = layerState._records.length;
+    layerState._activeCameraId = layerState._recordById.has(previousActiveId)
+      ? previousActiveId
+      : layerState._records[0]?.camera.id || null;
+    layerState._lastUpdate = Date.now();
+    if (wasEnabled) {
+      const activeRecord = parts.selection.getActiveRecord();
+      if (activeRecord) {
+        parts.projection.ensureProjectionRuntime(activeRecord);
+        parts.frames.refreshProjectionImage(activeRecord, true);
+      }
+      parts.geometryQueue.startGeometryLoadQueue();
+      parts.projection.startProjectionLoop();
+      layerState._cctvOverlayHost.setVisible(CCTV_OVERLAY_SOURCE_ID, true);
+      parts.cards.startCardFrameLoop();
+    }
+    parts.rendering.refreshHorizonCulling();
+    parts.rendering.refreshCoverageStyles();
+    parts.cards.refreshAmbientCards();
+    restoreSpriteOrder(viewer);
+    return true;
   }
   const methods = {
     /**
@@ -89,6 +187,8 @@ export function createLifecycle({
           .sort()
           .map((id, index) => [id, index]),
       );
+      layerState._catalog = catalog;
+      layerState._hueIndexById = hueIndexById;
 
       for (const camera of catalog) {
         const savedEntry = layerState._calibrationById.get(camera.id);
@@ -467,5 +567,5 @@ export function createLifecycle({
     },
   };
 
-  return { clearRuntimeState, methods };
+  return { clearRuntimeState, replaceRuntimeRecords, methods };
 }
