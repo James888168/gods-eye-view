@@ -323,6 +323,64 @@ test('Gemini finalized transcript routes one command to the existing GEV runner'
   session.stop();
 });
 
+test('Gemini simplified Chinese control transcripts still reach the command router', async () => {
+  let callbacks;
+  const requests = [];
+  const actions = [];
+  const live = {
+    sendRealtimeInput() {},
+    sendClientContent() {},
+    close() {},
+  };
+  const commandResults = new Map([
+    ['显示这附近的 CCTV。', { name: 'control_cctv', args: { mode: 'nearby' } }],
+    ['打开最近的的 CCTV。', { name: 'control_cctv', args: { mode: 'nearest' } }],
+    ['带我去台北 101。', { name: 'fly_to_location', args: { query: '台北 101' } }],
+    ['帮我让天空下雪。', { name: 'unsupported_action', args: {} }],
+  ]);
+  const session = createGeminiSession({
+    backend: {
+      requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
+      connect: async ({ callbacks: nextCallbacks }) => {
+        callbacks = nextCallbacks;
+        return live;
+      },
+    },
+    commandTransport: async (_url, options) => {
+      const transcript = JSON.parse(options.body).transcript;
+      requests.push(transcript);
+      return {
+        ok: true,
+        async json() {
+          return commandResults.get(transcript);
+        },
+      };
+    },
+    runAction: async (name, args) => {
+      actions.push({ name, args });
+      return { ok: true, action: name, mode: args.mode, nearbyCount: 1 };
+    },
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    createAudioPipeline: () => ({ start: async () => {}, stop() {}, interrupt() {}, play() {} }),
+  });
+
+  await session.start();
+  for (const transcript of commandResults.keys()) {
+    callbacks.onmessage({
+      serverContent: { inputTranscription: { text: transcript, finished: true } },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  assert.deepEqual(requests, [...commandResults.keys()]);
+  assert.deepEqual(actions, [
+    { name: 'control_cctv', args: { mode: 'nearby' } },
+    { name: 'control_cctv', args: { mode: 'nearest' } },
+    { name: 'fly_to_location', args: { query: '台北 101' } },
+  ]);
+  session.stop();
+});
+
 test('Gemini finalized transcript traces the router and action chain once', async () => {
   let callbacks;
   const logs = [];
@@ -465,7 +523,12 @@ test('Gemini command router dispatches the three Phase 1 commands independently'
 test('Gemini unsupported_action is displayed without calling the GEV runner', async () => {
   const events = [];
   const actions = [];
-  const live = { sendRealtimeInput() {}, sendToolResponse() {}, close() {} };
+  const liveMessages = [];
+  const live = {
+    sendRealtimeInput: (message) => liveMessages.push(message),
+    sendToolResponse() {},
+    close() {},
+  };
   const session = createGeminiSession({
     emit: (event) => events.push(event),
     mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
@@ -488,14 +551,331 @@ test('Gemini unsupported_action is displayed without calling the GEV runner', as
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   assert.deepEqual(actions, []);
+  assert.equal(events.some((event) => event.speaker === 'ai'), false);
+  assert.match(liveMessages[0].text, /目前這個操作尚未支援|This action is not supported yet/);
+  session.stop();
+});
+
+test('Gemini control command speaks the successful nearby CCTV result once', async () => {
+  let callbacks;
+  const events = [];
+  const clientContent = [];
+  let requests = 0;
+  const live = {
+    sendRealtimeInput() {},
+    sendClientContent: (message) => clientContent.push(message),
+    close() {},
+  };
+  const session = createGeminiSession({
+    emit: (event) => events.push(event),
+    backend: {
+      requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
+      connect: async ({ callbacks: nextCallbacks }) => {
+        callbacks = nextCallbacks;
+        return live;
+      },
+    },
+    commandTransport: async () => {
+      requests++;
+      return {
+        ok: true,
+        async json() {
+          return { name: 'control_cctv', args: { mode: 'nearby' } };
+        },
+      };
+    },
+    runAction: async () => ({
+      ok: true,
+      action: 'control_cctv',
+      mode: 'nearby',
+      nearbyCount: 20,
+    }),
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    createAudioPipeline: () => ({ start: async () => {}, stop() {}, interrupt() {}, play() {} }),
+  });
+
+  await session.start();
+  callbacks.onmessage({
+    serverContent: {
+      inputTranscription: { text: '顯示這附近的 CCTV', finished: true },
+      outputTranscription: { text: '不能幫你顯示。' },
+      modelTurn: { parts: [{ inlineData: { data: 'should-not-play' } }] },
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(requests, 1);
+  assert.equal(clientContent.length, 1);
+  assert.match(clientContent[0].turns[0].parts[0].text, /已顯示附近的道路攝影機/);
+  assert.equal(
+    events.some((event) => event.speaker === 'ai' && event.text === '不能幫你顯示。'),
+    false,
+  );
+  session.stop();
+});
+
+test('Gemini control command speaks the successful nearest CCTV result once', async () => {
+  let callbacks;
+  const clientContent = [];
+  const live = {
+    sendRealtimeInput() {},
+    sendClientContent: (message) => clientContent.push(message),
+    close() {},
+  };
+  const session = createGeminiSession({
+    backend: {
+      requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
+      connect: async ({ callbacks: nextCallbacks }) => {
+        callbacks = nextCallbacks;
+        return live;
+      },
+    },
+    commandTransport: async () => ({
+      ok: true,
+      async json() {
+        return { name: 'control_cctv', args: { mode: 'nearest' } };
+      },
+    }),
+    runAction: async () => ({
+      ok: true,
+      action: 'control_cctv',
+      mode: 'nearest',
+      activeCameraId: 'thb:CCTV-12-0640-027-002',
+    }),
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    createAudioPipeline: () => ({ start: async () => {}, stop() {}, interrupt() {}, play() {} }),
+  });
+
+  await session.start();
+  callbacks.onmessage({
+    serverContent: {
+      inputTranscription: { text: '打開最近的 CCTV', finished: true },
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(clientContent.length, 1);
+  assert.match(clientContent[0].turns[0].parts[0].text, /已打開最近的道路攝影機/);
+  session.stop();
+});
+
+test('Gemini control acknowledgement waits for the suppressed Live turn to finish', async () => {
+  let callbacks;
+  const clientContent = [];
+  const live = {
+    sendRealtimeInput() {},
+    sendClientContent: (message) => clientContent.push(message),
+    close() {},
+  };
+  const session = createGeminiSession({
+    backend: {
+      requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
+      connect: async ({ callbacks: nextCallbacks }) => {
+        callbacks = nextCallbacks;
+        return live;
+      },
+    },
+    commandTransport: async () => ({
+      ok: true,
+      async json() {
+        return { name: 'fly_to_location', args: { query: '台北 101' } };
+      },
+    }),
+    runAction: async () => ({ ok: true, action: 'fly_to_location' }),
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    createAudioPipeline: () => ({ start: async () => {}, stop() {}, interrupt() {}, play() {} }),
+  });
+
+  await session.start();
+  callbacks.onmessage({
+    serverContent: {
+      turnComplete: false,
+      inputTranscription: { text: '帶我去台北 101', finished: true },
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(clientContent.length, 0);
+
+  callbacks.onmessage({ serverContent: { turnComplete: true } });
+  assert.equal(clientContent.length, 1);
+  assert.match(clientContent[0].turns[0].parts[0].text, /已移動地圖視角/);
+  session.stop();
+});
+
+test('Gemini control acknowledgement reports no nearby camera when the action finds none', async () => {
+  let callbacks;
+  const clientContent = [];
+  const live = {
+    sendRealtimeInput() {},
+    sendClientContent: (message) => clientContent.push(message),
+    close() {},
+  };
+  const session = createGeminiSession({
+    backend: {
+      requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
+      connect: async ({ callbacks: nextCallbacks }) => {
+        callbacks = nextCallbacks;
+        return live;
+      },
+    },
+    commandTransport: async () => ({
+      ok: true,
+      async json() {
+        return { name: 'control_cctv', args: { mode: 'nearby' } };
+      },
+    }),
+    runAction: async () => ({
+      ok: true,
+      action: 'control_cctv',
+      mode: 'nearby',
+      nearbyCount: 0,
+    }),
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    createAudioPipeline: () => ({ start: async () => {}, stop() {}, interrupt() {}, play() {} }),
+  });
+
+  await session.start();
+  callbacks.onmessage({
+    serverContent: {
+      inputTranscription: { text: '顯示這附近的 CCTV', finished: true },
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(clientContent.length, 1);
+  assert.match(clientContent[0].turns[0].parts[0].text, /沒有找到可用的道路攝影機/);
+  assert.doesNotMatch(clientContent[0].turns[0].parts[0].text, /已顯示附近/);
+  session.stop();
+});
+
+test('Gemini control acknowledgement reports unsupported actions without claiming success', async () => {
+  let callbacks;
+  const clientContent = [];
+  const live = {
+    sendRealtimeInput() {},
+    sendClientContent: (message) => clientContent.push(message),
+    close() {},
+  };
+  const session = createGeminiSession({
+    backend: {
+      requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
+      connect: async ({ callbacks: nextCallbacks }) => {
+        callbacks = nextCallbacks;
+        return live;
+      },
+    },
+    commandTransport: async () => ({
+      ok: true,
+      async json() {
+        return { name: 'unsupported_action', args: { reason: 'weather control' } };
+      },
+    }),
+    runAction: async () => {
+      throw new Error('unsupported action must not reach GEV');
+    },
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    createAudioPipeline: () => ({ start: async () => {}, stop() {}, interrupt() {}, play() {} }),
+  });
+
+  await session.start();
+  callbacks.onmessage({
+    serverContent: {
+      inputTranscription: { text: '幫我讓天空下雪', finished: true },
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(clientContent.length, 1);
+  assert.match(
+    clientContent[0].turns[0].parts[0].text,
+    /目前這個操作尚未支援|This action is not supported yet/,
+  );
+  session.stop();
+});
+
+test('Gemini control command does not claim failure before a successful fly action', async () => {
+  let callbacks;
+  const events = [];
+  const clientContent = [];
+  const live = {
+    sendRealtimeInput() {},
+    sendClientContent: (message) => clientContent.push(message),
+    close() {},
+  };
+  const session = createGeminiSession({
+    emit: (event) => events.push(event),
+    backend: {
+      requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
+      connect: async ({ callbacks: nextCallbacks }) => {
+        callbacks = nextCallbacks;
+        return live;
+      },
+    },
+    commandTransport: async () => ({
+      ok: true,
+      async json() {
+        return { name: 'fly_to_location', args: { query: '台北 101' } };
+      },
+    }),
+    runAction: async () => ({ ok: true, action: 'fly_to_location' }),
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    createAudioPipeline: () => ({ start: async () => {}, stop() {}, interrupt() {}, play() {} }),
+  });
+
+  await session.start();
+  callbacks.onmessage({
+    serverContent: {
+      inputTranscription: { text: '帶我去台北 101', finished: true },
+      outputTranscription: { text: '我做不到。' },
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(clientContent.length, 1);
+  assert.match(clientContent[0].turns[0].parts[0].text, /已移動地圖視角/);
+  assert.equal(
+    events.some((event) => event.speaker === 'ai' && event.text === '我做不到。'),
+    false,
+  );
+  session.stop();
+});
+
+test('Gemini ordinary chat keeps Live response and does not call the command router', async () => {
+  let callbacks;
+  let requests = 0;
+  const events = [];
+  const live = { sendRealtimeInput() {}, sendClientContent() {}, close() {} };
+  const session = createGeminiSession({
+    emit: (event) => events.push(event),
+    backend: {
+      requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
+      connect: async ({ callbacks: nextCallbacks }) => {
+        callbacks = nextCallbacks;
+        return live;
+      },
+    },
+    commandTransport: async () => {
+      requests++;
+      return { ok: true, async json() { return { name: 'zoom_to_globe', args: {} }; } };
+    },
+    runAction: async () => ({ ok: true, action: 'zoom_to_globe' }),
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    createAudioPipeline: () => ({ start: async () => {}, stop() {}, interrupt() {}, play() {} }),
+  });
+
+  await session.start();
+  callbacks.onmessage({
+    serverContent: {
+      inputTranscription: { text: '你好', finished: true },
+      outputTranscription: { text: '你好，有什麼可以幫忙？' },
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(requests, 0);
   assert.equal(
     events.some(
-      (event) =>
-        event.type === 'transcript' &&
-        event.speaker === 'ai' &&
-        ['目前這個操作尚未支援。', 'This action is not supported yet.'].includes(
-          event.text,
-        ),
+      (event) => event.speaker === 'ai' && event.text === '你好，有什麼可以幫忙？',
     ),
     true,
   );

@@ -53,6 +53,54 @@ function emitDebugLog(debugLogFn, message) {
   }
 }
 
+const CONTROL_TRANSCRIPT_PREFIXES = [
+  /^(?:顯示|显示|打開|打开|開啟|开启|關閉|关闭|隱藏|隐藏|啟用|启用|停用|回到|返回|重設|重设|帶我|带我|帶到|带到|前往|飛到|飞到|移動到|移动到|繞著|绕着|繞行|绕行|環繞|环绕)/u,
+  /^(?:幫我|帮我|請幫我|请帮我|請|请|我要|讓|让|把|將|将)\s*(?:顯示|显示|打開|打开|開啟|开启|關閉|关闭|隱藏|隐藏|啟用|启用|停用|回到|返回|重設|重设|帶我|带我|帶到|带到|前往|飛到|飞到|移動到|移动到|繞著|绕着|繞行|绕行|環繞|环绕|讓|让)/u,
+  /^(?:please|take me|go to|fly to|move to|show|open|close|enable|disable|reset|zoom|orbit|circle|make|set)\b/i,
+];
+
+const CONVERSATIONAL_TRANSCRIPT_PREFIXES = [
+  /^(?:你好|嗨|哈囉|您好|謝謝|感謝|你是誰|請問你是誰|你叫什麼|今天過得如何)/u,
+  /^(?:hello|hi|hey|thanks|thank you|who are you|how are you)\b/i,
+];
+
+function isControlTranscript(text) {
+  const cleanText = String(text || '').trim();
+  if (!cleanText) return false;
+  if (
+    CONVERSATIONAL_TRANSCRIPT_PREFIXES.some((pattern) =>
+      pattern.test(cleanText),
+    )
+  )
+    return false;
+  return CONTROL_TRANSCRIPT_PREFIXES.some((pattern) => pattern.test(cleanText));
+}
+
+function acknowledgementForResult(action, result) {
+  if (result?.ok !== true) {
+    if (action === 'control_cctv' && result?.mode === 'nearby')
+      return '這附近目前沒有找到可用的道路攝影機。';
+    if (action === 'control_cctv' && result?.mode === 'nearest')
+      return '目前沒有可開啟的道路攝影機。';
+    return '目前這個操作沒有完成。';
+  }
+  if (action === 'control_cctv' && result.mode === 'nearby') {
+    return result.nearbyCount > 0
+      ? '好的，已顯示附近的道路攝影機。'
+      : '這附近目前沒有找到可用的道路攝影機。';
+  }
+  if (action === 'control_cctv' && result.mode === 'nearest')
+    return '好的，已打開最近的道路攝影機。';
+  if (action === 'fly_to_location') return '好的，已移動地圖視角。';
+  if (action === 'zoom_to_globe') return '好的，已回到地球全景。';
+  if (action === 'orbit_around_target') return '好的，已開始繞行。';
+  if (action === 'set_layer_visibility')
+    return result.enabled === false
+      ? '好的，已關閉圖層。'
+      : '好的，已開啟圖層。';
+  return '好的，操作已完成。';
+}
+
 /** Dispatch Gemini calls while preventing duplicate and stale side effects. */
 export function createGeminiToolCallHandler({
   isActive,
@@ -149,6 +197,10 @@ export function createGeminiSession({
   let commandGeneration = 0;
   let lastFinalTranscript = '';
   let sawInterimSinceFinal = false;
+  let suppressLiveResponse = false;
+  let liveTurnComplete = true;
+  let observedTurnCompletion = false;
+  let pendingAcknowledgement = null;
 
   const isActive = () =>
     active && !lifetimeSignal?.aborted && Boolean(liveSession);
@@ -173,6 +225,55 @@ export function createGeminiSession({
     liveSession = null;
   }
 
+  function suppressCurrentLiveResponse() {
+    suppressLiveResponse = true;
+    liveTurnComplete = false;
+    observedTurnCompletion = false;
+    audio?.interrupt?.();
+  }
+
+  function sendLiveText(text) {
+    if (!liveSession) return false;
+    if (typeof liveSession.sendClientContent === 'function') {
+      liveSession.sendClientContent({
+        turns: [{ role: 'user', parts: [{ text }] }],
+        turnComplete: true,
+      });
+      return true;
+    }
+    liveSession.sendRealtimeInput?.({ text });
+    return true;
+  }
+
+  function sendAcknowledgement(text, generation = commandGeneration) {
+    if (!active || generation !== commandGeneration || !liveSession)
+      return false;
+    if (!liveTurnComplete && observedTurnCompletion) {
+      pendingAcknowledgement = { text, generation };
+      return true;
+    }
+    return deliverAcknowledgement(text, generation);
+  }
+
+  function deliverAcknowledgement(text, generation) {
+    if (!active || generation !== commandGeneration || !liveSession)
+      return false;
+    const prompt = `請只用台灣繁體中文朗讀以下固定回覆，不要增加、改寫或評論：${text}`;
+    suppressLiveResponse = false;
+    try {
+      return sendLiveText(prompt);
+    } catch {
+      return false;
+    }
+  }
+
+  function flushPendingAcknowledgement() {
+    if (!pendingAcknowledgement || !liveTurnComplete) return;
+    const pending = pendingAcknowledgement;
+    pendingAcknowledgement = null;
+    deliverAcknowledgement(pending.text, pending.generation);
+  }
+
   async function routeCommand(transcript, generation = commandGeneration) {
     emitDebugLog(debugLog, `[Command Router] request: ${transcript}`);
     const response = await commandTransport(commandEndpoint, {
@@ -189,8 +290,7 @@ export function createGeminiSession({
     if (!active || generation !== commandGeneration) return false;
     if (data?.name === 'unsupported_action') {
       const message = t('voice.unsupportedAction');
-      emit?.({ type: 'transcript', speaker: 'ai', text: message });
-      emitState('listening', message);
+      sendAcknowledgement(message, generation);
       return true;
     }
     if (!GEMINI_ACTION_NAMES.includes(data?.name))
@@ -201,22 +301,28 @@ export function createGeminiSession({
         ? data.args
         : {};
     emitDebugLog(debugLog, `[GEV Action] start: ${data.name}`);
+    let result;
     try {
-      const result = await runAction(data.name, args);
+      result = await runAction(data.name, args);
       emitDebugLog(
         debugLog,
         `[GEV Action] ${result?.ok === false ? 'failed' : 'success'}: ${data.name}`,
       );
     } catch (error) {
       emitDebugLog(debugLog, `[GEV Action] failed: ${data.name}`);
-      throw error;
+      result = { ok: false, action: data.name, error: error?.message };
     }
+    sendAcknowledgement(
+      acknowledgementForResult(data.name, result),
+      generation,
+    );
     return true;
   }
 
   function routeCommandSafely(transcript) {
     const generation = commandGeneration;
     void routeCommand(transcript, generation).catch(() => {
+      sendAcknowledgement('目前這個操作沒有完成。', generation);
       emitState('error', 'Gemini command failed');
     });
   }
@@ -227,6 +333,10 @@ export function createGeminiSession({
       throw new Error('Microphone permission is unavailable');
     active = true;
     commandGeneration++;
+    suppressLiveResponse = false;
+    liveTurnComplete = true;
+    observedTurnCompletion = false;
+    pendingAcknowledgement = null;
     lastFinalTranscript = '';
     sawInterimSinceFinal = false;
     connectionAbort?.abort();
@@ -277,15 +387,37 @@ export function createGeminiSession({
           onopen: () => emitState('listening', 'Ask or command'),
           onmessage: (message) => {
             const content = message?.serverContent;
+            const interimText =
+              content?.interimInputTranscription?.text?.trim();
+            const inputTranscription = content?.inputTranscription;
+            const finalText = inputTranscription?.text?.trim();
+            const duplicateFinal =
+              finalText === lastFinalTranscript && !sawInterimSinceFinal;
+            const newFinalText =
+              inputTranscription?.finished !== false &&
+              finalText &&
+              !duplicateFinal;
+            if (
+              (interimText && isControlTranscript(interimText)) ||
+              (newFinalText && isControlTranscript(finalText))
+            )
+              suppressCurrentLiveResponse();
+            if (content?.turnComplete === false) {
+              observedTurnCompletion = true;
+              liveTurnComplete = false;
+            } else if (content?.turnComplete === true) {
+              observedTurnCompletion = true;
+              liveTurnComplete = true;
+            }
             if (content?.interrupted) {
               audio?.interrupt();
               emit?.({ type: 'interruption' });
             }
-            for (const part of content?.modelTurn?.parts || []) {
-              if (part.inlineData?.data) audio?.play(part.inlineData.data);
+            if (!suppressLiveResponse) {
+              for (const part of content?.modelTurn?.parts || []) {
+                if (part.inlineData?.data) audio?.play(part.inlineData.data);
+              }
             }
-            const interimText =
-              content?.interimInputTranscription?.text?.trim();
             if (interimText) {
               sawInterimSinceFinal = true;
               emitDebugLog(
@@ -300,7 +432,7 @@ export function createGeminiSession({
                 text: content.inputTranscription.text,
               });
             }
-            if (content?.outputTranscription?.text) {
+            if (!suppressLiveResponse && content?.outputTranscription?.text) {
               emitDebugLog(
                 debugLog,
                 `[Gemini] output transcript: ${content.outputTranscription.text}`,
@@ -311,21 +443,13 @@ export function createGeminiSession({
                 text: content.outputTranscription.text,
               });
             }
-            const inputTranscription = content?.inputTranscription;
-            const finalText = inputTranscription?.text?.trim();
-            if (inputTranscription?.finished !== false && finalText) {
-              const duplicate =
-                finalText === lastFinalTranscript && !sawInterimSinceFinal;
-              if (!duplicate) {
-                lastFinalTranscript = finalText;
-                sawInterimSinceFinal = false;
-                emitDebugLog(
-                  debugLog,
-                  `[Gemini Transcript] final: ${finalText}`,
-                );
-                routeCommandSafely(finalText);
-              }
+            if (newFinalText) {
+              lastFinalTranscript = finalText;
+              sawInterimSinceFinal = false;
+              emitDebugLog(debugLog, `[Gemini Transcript] final: ${finalText}`);
+              if (isControlTranscript(finalText)) routeCommandSafely(finalText);
             }
+            if (content?.turnComplete === true) flushPendingAcknowledgement();
           },
           onerror: () => {
             if (active) emitState('error', 'Gemini Live connection failed');
@@ -356,6 +480,10 @@ export function createGeminiSession({
   function stop({ preserveStatus = false } = {}) {
     active = false;
     commandGeneration++;
+    suppressLiveResponse = false;
+    liveTurnComplete = true;
+    observedTurnCompletion = false;
+    pendingAcknowledgement = null;
     connectionAbort?.abort();
     connectionAbort = null;
     closeLiveSession();
@@ -365,7 +493,17 @@ export function createGeminiSession({
 
   function sendText(text) {
     if (!isActive() || !String(text || '').trim()) return false;
-    routeCommandSafely(String(text).trim());
+    const cleanText = String(text).trim();
+    if (!isControlTranscript(cleanText)) {
+      try {
+        sendLiveText(cleanText);
+      } catch {
+        return false;
+      }
+      return true;
+    }
+    suppressCurrentLiveResponse();
+    routeCommandSafely(cleanText);
     return true;
   }
 
