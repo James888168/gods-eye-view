@@ -21,8 +21,9 @@ test('Gemini tools expose the Phase 1.2 actions and router fallback', () => {
   assert.equal(declarations[1].name, 'zoom_to_globe');
   assert.equal(declarations[2].name, 'set_layer_visibility');
   assert.equal(declarations[3].name, 'orbit_around_target');
-  assert.equal(declarations[4].name, 'unsupported_action');
-  assert.deepEqual(declarations[4].parametersJsonSchema.required, ['reason']);
+  assert.equal(declarations[4].name, 'control_cctv');
+  assert.equal(declarations[5].name, 'unsupported_action');
+  assert.deepEqual(declarations[5].parametersJsonSchema.required, ['reason']);
 });
 
 test('Gemini tool conversion does not use the OpenAI tool envelope', () => {
@@ -54,6 +55,14 @@ test('Gemini tool descriptions state the required command triggers', () => {
   );
   assert.match(
     declarations[4].description,
+    /must use control_cctv.*nearby.*nearest/i,
+  );
+  assert.deepEqual(
+    declarations[4].parametersJsonSchema.properties.mode.enum,
+    ['nearby', 'nearest'],
+  );
+  assert.match(
+    declarations[5].description,
     /unsupported_action.*尚未支援/i,
   );
 });

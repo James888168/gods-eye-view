@@ -17,6 +17,7 @@ const COMMAND_ROUTER_INSTRUCTION = [
   'When the user asks to open or close a data layer, call set_layer_visibility.',
   'When the user asks to return to the whole-Earth view, call zoom_to_globe.',
   'When the user asks to orbit, circle, or rotate around a current target or place, call orbit_around_target.',
+  'For 「顯示這附近的 CCTV」, 「顯示附近的道路攝影機」, or 「顯示附近監視器」, call control_cctv with mode "nearby". For 「打開最近的 CCTV」 or 「打開最近的道路攝影機」, call control_cctv with mode "nearest". Do not create a second CCTV action or calculate distances in the router.',
   'If no provided function can safely complete the request, call unsupported_action with a short reason.',
   'Never force an unsupported request into the closest action and never claim that an unsupported action was completed.',
   'Understand Taiwan Traditional Chinese (zh-TW) commands.',

@@ -1386,7 +1386,7 @@ function controlScene(sceneDirector, args = {}) {
 
 /** Voice CCTV control over the cctv layer module's public surface. */
 export async function controlCctv(dataManager, args = {}, styleManager = null) {
-  const action = String(args.action || '').toLowerCase();
+  const action = String(args.mode || args.action || '').toLowerCase();
   const cctv = dataManager.layers.get('cctv')?.module;
   if (!cctv) {
     return {
@@ -1405,6 +1405,10 @@ export async function controlCctv(dataManager, args = {}, styleManager = null) {
       action: 'control_cctv',
       enabled: dataManager.isEnabled('cctv'),
     };
+  }
+  const needsCctvLayer = action === 'nearby' || action === 'nearest';
+  if (needsCctvLayer && !dataManager.isEnabled('cctv')) {
+    await dataManager.setEnabled('cctv', true, { origin: 'voice' });
   }
   if (!dataManager.isEnabled('cctv')) {
     return {
@@ -1429,6 +1433,29 @@ export async function controlCctv(dataManager, args = {}, styleManager = null) {
       autoHop: !!ui.autoHop,
     };
   };
+
+  if (action === 'nearby') {
+    if (typeof cctv.showNearby !== 'function') {
+      return {
+        ok: false,
+        action: 'control_cctv',
+        mode: 'nearby',
+        error: 'Nearby CCTV control unavailable',
+        ...summarize(),
+      };
+    }
+    const nearby = await cctv.showNearby();
+    return {
+      ok: true,
+      action: 'control_cctv',
+      mode: 'nearby',
+      nearbyCount: Number.isFinite(Number(nearby?.count))
+        ? Number(nearby.count)
+        : summarize().cameraCount,
+      nearbyCenter: nearby?.center || null,
+      ...summarize(),
+    };
+  }
 
   if (action === 'select') {
     const query = String(args.cameraQuery || '')
@@ -1484,6 +1511,7 @@ export async function controlCctv(dataManager, args = {}, styleManager = null) {
       : CCTV_FOCUS_RESULT.NO_ACTIVE_CAMERA;
     return {
       action: 'control_cctv',
+      mode: 'nearest',
       ...summarize(),
       ...cctvVoiceFocusOutcome(focusResult, { cameraSelected: !!nearestId }),
     };

@@ -1829,6 +1829,69 @@ test('voice CCTV select, next, prev, and nearest report tracking-refused flights
   ]);
 });
 
+test('voice CCTV nearby mode enables the layer and delegates to the existing nearby function', async () => {
+  let enabled = false;
+  const calls = [];
+  const cctv = {
+    getUIState: () => ({ cameras: [] }),
+    async showNearby() {
+      calls.push('nearby');
+      return { count: 2, center: { lat: 25.03, lon: 121.56 } };
+    },
+  };
+  const dataManager = {
+    layers: new Map([['cctv', { module: cctv }]]),
+    isEnabled: () => enabled,
+    async setEnabled(layerId, value, options) {
+      calls.push(['enable', layerId, value, options]);
+      enabled = value;
+      return true;
+    },
+  };
+
+  const result = await controlCctv(dataManager, { mode: 'nearby' });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.mode, 'nearby');
+  assert.equal(result.nearbyCount, 2);
+  assert.deepEqual(calls, [
+    ['enable', 'cctv', true, { origin: 'voice' }],
+    'nearby',
+  ]);
+});
+
+test('voice CCTV nearest mode delegates to the existing nearby-subset nearest control', async () => {
+  const calls = [];
+  const cctv = {
+    getUIState: () => ({
+      activeCameraId: 'cam-a',
+      activeCamera: { name: 'Camera A' },
+      cameras: [{ id: 'cam-a', name: 'Camera A' }],
+    }),
+    focusNearest(options) {
+      calls.push(['nearest', options]);
+      return 'cam-a';
+    },
+    focusCamera(id, duration) {
+      calls.push(['focus', id, duration]);
+      return CCTV_FOCUS_RESULT.FOCUSED;
+    },
+  };
+  const dataManager = {
+    layers: new Map([['cctv', { module: cctv }]]),
+    isEnabled: () => true,
+  };
+
+  const result = await controlCctv(dataManager, { mode: 'nearest' });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.mode, 'nearest');
+  assert.deepEqual(calls, [
+    ['nearest', { focus: false }],
+    ['focus', 'cam-a', 1.8],
+  ]);
+});
+
 test('voice CCTV coverage writes the canonical durable coverage mode', async () => {
   let coverageMode = 'viewshed';
   const calls = [];

@@ -73,6 +73,7 @@ test('Gemini command endpoint returns one allowlisted function call', async () =
       'zoom_to_globe',
       'set_layer_visibility',
       'orbit_around_target',
+      'control_cctv',
       'unsupported_action',
     ],
   );
@@ -83,9 +84,52 @@ test('Gemini command endpoint returns one allowlisted function call', async () =
       'zoom_to_globe',
       'set_layer_visibility',
       'orbit_around_target',
+      'control_cctv',
       'unsupported_action',
     ],
   );
+});
+
+test('Gemini command endpoint maps nearby and nearest CCTV language to one action', async () => {
+  const calls = new Map([
+    [
+      '顯示這附近的 CCTV',
+      { name: 'control_cctv', args: { mode: 'nearby' } },
+    ],
+    [
+      '顯示附近的道路攝影機',
+      { name: 'control_cctv', args: { mode: 'nearby' } },
+    ],
+    [
+      '顯示附近監視器',
+      { name: 'control_cctv', args: { mode: 'nearby' } },
+    ],
+    [
+      '打開最近的 CCTV',
+      { name: 'control_cctv', args: { mode: 'nearest' } },
+    ],
+    [
+      '打開最近的道路攝影機',
+      { name: 'control_cctv', args: { mode: 'nearest' } },
+    ],
+  ]);
+  const handler = geminiProvider.createGeminiCommandHandler({
+    resolveApiKey: () => 'server-gemini-secret',
+    createClient: () => ({
+      models: {
+        generateContent: async ({ contents }) => ({
+          functionCalls: [calls.get(contents)],
+        }),
+      },
+    }),
+  });
+
+  for (const [transcript, expected] of calls) {
+    const response = responseRecorder();
+    await handler(request(JSON.stringify({ transcript })), response);
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(JSON.parse(response.body), expected);
+  }
 });
 
 test('Gemini command endpoint returns unsupported_action without a GEV action', async () => {
