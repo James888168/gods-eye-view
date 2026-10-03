@@ -440,6 +440,95 @@ test('Gemini finalized transcript traces the router and action chain once', asyn
   session.stop();
 });
 
+test('Gemini zh-TW Yonghe text hooks route exact transcripts once without camera claims', async () => {
+  let callbacks;
+  const logs = [];
+  const requests = [];
+  const actions = [];
+  const clientContent = [];
+  const live = {
+    sendRealtimeInput() {},
+    sendClientContent: (message) => clientContent.push(message),
+    sendToolResponse() {},
+    close() {},
+  };
+  const commandResults = new Map([
+    [
+      '帶我去新北市永和區',
+      { name: 'fly_to_location', args: { query: '新北市永和區' } },
+    ],
+    [
+      '顯示永和附近的 CCTV',
+      { name: 'control_cctv', args: { mode: 'nearby' } },
+    ],
+    [
+      '打開永和最近的 CCTV',
+      { name: 'control_cctv', args: { mode: 'nearest' } },
+    ],
+    [
+      '顯示永和附近的水利 CCTV',
+      { name: 'control_cctv', args: { mode: 'nearby' } },
+    ],
+  ]);
+  const session = createGeminiSession({
+    backend: {
+      requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
+      connect: async ({ callbacks: nextCallbacks }) => {
+        callbacks = nextCallbacks;
+        return live;
+      },
+    },
+    commandTransport: async (_endpoint, options) => {
+      const transcript = JSON.parse(options.body).transcript;
+      requests.push(transcript);
+      return {
+        ok: true,
+        async json() {
+          return commandResults.get(transcript);
+        },
+      };
+    },
+    runAction: async (name, args) => {
+      actions.push({ name, args });
+      if (name === 'fly_to_location') return { ok: true, action: name };
+      return { ok: false, action: name, mode: args.mode, nearbyCount: 0 };
+    },
+    debugLog: (message) => logs.push(message),
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    createAudioPipeline: () => ({ start: async () => {}, stop() {}, interrupt() {}, play() {} }),
+  });
+
+  await session.start();
+  for (const transcript of commandResults.keys()) {
+    for (let index = 0; index < 2; index++) {
+      callbacks.onmessage({
+        serverContent: {
+          inputTranscription: { text: transcript, finished: true },
+        },
+      });
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  assert.deepEqual(requests, [...commandResults.keys()]);
+  assert.deepEqual(actions, [
+    { name: 'fly_to_location', args: { query: '新北市永和區' } },
+    { name: 'control_cctv', args: { mode: 'nearby' } },
+    { name: 'control_cctv', args: { mode: 'nearest' } },
+    { name: 'control_cctv', args: { mode: 'nearby' } },
+  ]);
+  assert.equal(clientContent.length, 4);
+  assert.match(clientContent[0].turns[0].parts[0].text, /已移動地圖視角/);
+  assert.doesNotMatch(clientContent[0].turns[0].parts[0].text, /攝影機/);
+  assert.match(clientContent[1].turns[0].parts[0].text, /沒有找到可用的道路攝影機/);
+  assert.match(clientContent[2].turns[0].parts[0].text, /沒有可開啟的道路攝影機/);
+  assert.match(clientContent[3].turns[0].parts[0].text, /沒有找到可用的道路攝影機/);
+  assert.equal(logs.filter((message) => message.startsWith('[Gemini Transcript] final:')).length, 4);
+  assert.equal(logs.filter((message) => message.startsWith('[Command Router] request:')).length, 4);
+  assert.equal(logs.filter((message) => message.startsWith('[GEV Action] start:')).length, 4);
+  session.stop();
+});
+
 test('Gemini text smoke commands use the command router instead of Live tools', async () => {
   const requests = [];
   const actions = [];
