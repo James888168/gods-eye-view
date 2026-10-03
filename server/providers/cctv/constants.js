@@ -1,4 +1,15 @@
 export const DEFAULT_CCTV_SOURCE_FILE = 'config/cctv_sources.austin.json';
+/** Taipei Water Office's public CCTV station metadata endpoint. */
+export const TAIPEI_WATER_CCTV_URL =
+  'https://wic.gov.taipei/OpenData/API/Image/Get?stationNo=&loginId=cctv&dataKey=03BA6786';
+/** Taipei Water Office's public WGS84 station-position CSV. */
+export const TAIPEI_WATER_POSITIONS_URL =
+  'https://data.taipei/api/dataset/1b061a94-a811-424f-aa97-bd0a4e5697c1/resource/5f05dda5-a952-428b-920e-a21d6468611b/download';
+/** Snapshot hosts published by the Taipei Water Office catalog. */
+export const TAIPEI_WATER_SNAPSHOT_HOSTS = Object.freeze([
+  'heocctv2.gov.taipei',
+  'heocctv3.gov.taipei',
+]);
 /** Austin Open Data portal endpoint for traffic camera records. */
 export const DEFAULT_AUSTIN_ROWS_URL =
   'https://data.austintexas.gov/api/views/b4k4-adkb/rows.json?accessType=DOWNLOAD';

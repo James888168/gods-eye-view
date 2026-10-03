@@ -55,6 +55,9 @@ import {
   DEFAULT_CALGARY_MAX_SOURCES,
   CALGARY_DOWNTOWN,
   CALGARY_MAX_CATALOG_BYTES,
+  TAIPEI_WATER_CCTV_URL,
+  TAIPEI_WATER_POSITIONS_URL,
+  TAIPEI_WATER_SNAPSHOT_HOSTS,
   CCTV_SOURCE_FETCH_TIMEOUT_MS,
   DELDOT_CCTV_URL,
   DEFAULT_DELDOT_MAX_SOURCES,
@@ -82,6 +85,167 @@ import {
 } from './normalize.js';
 import { directionToHeading } from '../../../src/data/directionText.js';
 import { readResponseJsonCapped } from '../common/http.js';
+
+const TAIPEI_WATER_PROVIDER = '臺北市政府工務局水利工程處';
+const TAIPEI_WATER_CREDIT = '資料來源：臺北市政府工務局水利工程處';
+const TAIPEI_WATER_LICENSE = '臺北市資料大平台政府資料開放授權條款';
+
+function parseCsvRows(text) {
+  const rows = [];
+  const source = String(text || '').replace(/^\uFEFF/, '');
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i];
+    if (quoted) {
+      if (char === '"' && source[i + 1] === '"') {
+        field += '"';
+        i += 1;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        field += char;
+      }
+    } else if (char === '"' && field === '') {
+      quoted = true;
+    } else if (char === ',') {
+      row.push(field);
+      field = '';
+    } else if (char === '\n') {
+      row.push(field.replace(/\r$/, ''));
+      if (row.some((cell) => cell !== '')) rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += char;
+    }
+  }
+  if (field || row.length) {
+    row.push(field.replace(/\r$/, ''));
+    if (row.some((cell) => cell !== '')) rows.push(row);
+  }
+  return rows;
+}
+
+function parseTaipeiWaterPositions(text) {
+  const rows = parseCsvRows(text);
+  const header = rows.shift()?.map((cell) => cell.trim()) || [];
+  const stationIndex = header.indexOf('站碼');
+  const nameIndex = header.indexOf('站名');
+  const lonIndex = header.indexOf('經度');
+  const latIndex = header.indexOf('緯度');
+  if ([stationIndex, nameIndex, lonIndex, latIndex].some((index) => index < 0))
+    return new Map();
+
+  const positions = new Map();
+  for (const row of rows) {
+    const stationNo = String(row[stationIndex] || '')
+      .trim()
+      .toUpperCase();
+    const lat = Number(row[latIndex]);
+    const lon = Number(row[lonIndex]);
+    if (!stationNo || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    positions.set(stationNo, {
+      name: String(row[nameIndex] || '').trim(),
+      lat,
+      lon,
+    });
+  }
+  return positions;
+}
+
+function officialTaipeiWaterSnapshotUrl(value) {
+  try {
+    const parsed = new URL(String(value || '').trim());
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.port ||
+      !TAIPEI_WATER_SNAPSHOT_HOSTS.includes(parsed.hostname.toLowerCase())
+    )
+      return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Load Taipei Water Office CCTV metadata and join it to the official WGS84
+ * station-position CSV. Only HTTPS snapshots on the two published Water Office
+ * hosts are admitted; this provider never represents traffic or stream media.
+ *
+ * @param {object} [options]
+ * @param {typeof fetch} [options.fetchImpl=fetch] - Injected for unit tests.
+ * @returns {Promise<Array<object>>} Normalized Water Office snapshot sources.
+ */
+export async function loadTaipeiWaterSourcesFromOpenData({
+  fetchImpl = fetch,
+} = {}) {
+  try {
+    const [catalogResponse, positionsResponse] = await Promise.all([
+      fetchImpl(TAIPEI_WATER_CCTV_URL, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(CCTV_SOURCE_FETCH_TIMEOUT_MS),
+      }),
+      fetchImpl(TAIPEI_WATER_POSITIONS_URL, {
+        headers: { Accept: 'text/csv' },
+        signal: AbortSignal.timeout(CCTV_SOURCE_FETCH_TIMEOUT_MS),
+      }),
+    ]);
+    if (!catalogResponse.ok || !positionsResponse.ok) return [];
+    const catalogType = catalogResponse.headers.get('content-type') || '';
+    const positionsType = positionsResponse.headers.get('content-type') || '';
+    if (
+      (catalogType && !catalogType.includes('json')) ||
+      (positionsType && !positionsType.includes('csv'))
+    )
+      return [];
+
+    const [catalog, positionsText] = await Promise.all([
+      catalogResponse.json(),
+      positionsResponse.text(),
+    ]);
+    const positions = parseTaipeiWaterPositions(positionsText);
+    const records = Array.isArray(catalog?.data) ? catalog.data : [];
+    const sources = [];
+    for (const record of records) {
+      const stationNo = String(record?.stationNo || '')
+        .trim()
+        .toUpperCase();
+      const position = positions.get(stationNo);
+      const snapshotUrl = officialTaipeiWaterSnapshotUrl(record?.url);
+      if (!stationNo || !position || !snapshotUrl) continue;
+      const safeId = stationNo.toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+      if (!safeId) continue;
+      const stationName =
+        String(record?.stationName || '').trim() || position.name || stationNo;
+      sources.push({
+        id: `taipei-water-${safeId}`,
+        name: `${stationNo} · ${stationName}`,
+        city: '臺北市',
+        cityId: 'taipei',
+        provider: TAIPEI_WATER_PROVIDER,
+        lat: position.lat,
+        lon: position.lon,
+        feedType: 'image',
+        url: snapshotUrl,
+        snapshotUrl,
+        sourceKind: 'taipei-water-cctv',
+        license: TAIPEI_WATER_LICENSE,
+        credit: TAIPEI_WATER_CREDIT,
+      });
+    }
+    return sources;
+  } catch (error) {
+    console.warn(
+      '[CCTV] Taipei Water source download error:',
+      error?.message || error,
+    );
+    return [];
+  }
+}
+
 /**
  * Fetch and parse Austin traffic camera records from the city Open Data portal.
  *

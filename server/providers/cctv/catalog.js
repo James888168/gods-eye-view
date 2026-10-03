@@ -18,6 +18,7 @@ import {
   loadNswSourcesFromOpenData,
   loadCalgarySourcesFromOpenData,
   loadDelDOTSourcesFromOpenData,
+  loadTaipeiWaterSourcesFromOpenData,
 } from './sources.js';
 import { loadTaiwanFreewaySourcesFromOpenData } from './taiwanFreeway.js';
 import { loadTaiwanHighwaySourcesFromOpenData } from './taiwanHighway.js';
@@ -103,6 +104,11 @@ const LIVE_PACKS = [
     name: 'taiwan-highway',
     enabled: () => envEnabled('CCTV_TAIWAN_HIGHWAY_ENABLED'),
     load: loadTaiwanHighwaySourcesFromOpenData,
+  },
+  {
+    name: 'taipei-water',
+    enabled: () => envEnabled('CCTV_TAIPEI_WATER_ENABLED'),
+    load: loadTaipeiWaterSourcesFromOpenData,
   },
 ];
 /**
