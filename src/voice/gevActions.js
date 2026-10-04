@@ -22,7 +22,10 @@ import {
   getSelectedEntityContext,
   isContextRecordActive,
 } from '../data/contextStore.js';
-import { CCTV_FOCUS_RESULT } from '../layers/cctv/index.js';
+import {
+  CCTV_FOCUS_RESULT,
+  CCTV_NEARBY_RADIUS_KM,
+} from '../layers/cctv/index.js';
 import { contextModeWord } from '../contextModePolicy.js';
 import { createAnalystEngine } from '../data/analystEngine.js';
 import { layerFeedState } from '../data/feedState.js';
@@ -91,6 +94,18 @@ const PANEL_IDS = new Set([
   'scene-panel',
   'pp-toggles',
 ]);
+const CCTV_LOCATION_ALIASES = new Map([
+  ['永和', '新北市永和區'],
+  ['永和區', '新北市永和區'],
+  ['永和区', '新北市永和區'],
+  ['新北永和', '新北市永和區'],
+  ['新北市永和', '新北市永和區'],
+]);
+
+function normalizeCctvLocationQuery(value) {
+  const query = String(value || '').trim();
+  return CCTV_LOCATION_ALIASES.get(query) || query;
+}
 const CONTEXT_MODE_ALIASES = new Map([
   ['off', 'off'],
   ['none', 'off'],
@@ -1139,7 +1154,10 @@ export function createGevActionRunner({
     }
 
     if (name === 'control_cctv') {
-      return controlCctv(dataManager, args, styleManager);
+      return controlCctv(dataManager, args, styleManager, {
+        placeSearch,
+        signal: runOptions.signal,
+      });
     }
 
     if (name === 'control_radio') {
@@ -1385,7 +1403,12 @@ function controlScene(sceneDirector, args = {}) {
 }
 
 /** Voice CCTV control over the cctv layer module's public surface. */
-export async function controlCctv(dataManager, args = {}, styleManager = null) {
+export async function controlCctv(
+  dataManager,
+  args = {},
+  styleManager = null,
+  { placeSearch = unavailablePlaceSearch, signal } = {},
+) {
   const action = String(args.mode || args.action || '').toLowerCase();
   const cctv = dataManager.layers.get('cctv')?.module;
   if (!cctv) {
@@ -1407,6 +1430,27 @@ export async function controlCctv(dataManager, args = {}, styleManager = null) {
     };
   }
   const needsCctvLayer = action === 'nearby' || action === 'nearest';
+  const locationQuery = normalizeCctvLocationQuery(args.locationQuery);
+  let requestedLocation = null;
+  if (needsCctvLayer && locationQuery) {
+    const outcome = await placeSearch.geocode(locationQuery, { signal });
+    const place = outcome?.place;
+    const lat = Number(place?.lat);
+    const lon = Number(place?.lng ?? place?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return {
+        ok: false,
+        action: 'control_cctv',
+        mode: action,
+        locationQuery,
+        error: `Could not resolve CCTV location "${locationQuery}"`,
+      };
+    }
+    requestedLocation = {
+      center: { lat, lon },
+      label: place.label || place.name || locationQuery,
+    };
+  }
   if (needsCctvLayer && !dataManager.isEnabled('cctv')) {
     await dataManager.setEnabled('cctv', true, { origin: 'voice' });
   }
@@ -1444,11 +1488,15 @@ export async function controlCctv(dataManager, args = {}, styleManager = null) {
         ...summarize(),
       };
     }
-    const nearby = await cctv.showNearby();
+    const nearby = await cctv.showNearby({
+      ...(requestedLocation ? { center: requestedLocation.center } : {}),
+      maxDistanceKm: CCTV_NEARBY_RADIUS_KM,
+    });
     return {
       ok: true,
       action: 'control_cctv',
       mode: 'nearby',
+      requestedLocation: requestedLocation?.label || null,
       nearbyCount: Number.isFinite(Number(nearby?.count))
         ? Number(nearby.count)
         : summarize().cameraCount,
@@ -1505,6 +1553,36 @@ export async function controlCctv(dataManager, args = {}, styleManager = null) {
   }
   if (action === 'nearest') {
     styleManager?.supersedeDeferredNavigation?.();
+    if (requestedLocation) {
+      const nearby = await cctv.showNearby({
+        center: requestedLocation.center,
+        maxDistanceKm: CCTV_NEARBY_RADIUS_KM,
+      });
+      const nearest = nearby?.cameras?.[0];
+      if (!nearest) {
+        return {
+          ok: false,
+          action: 'control_cctv',
+          mode: 'nearest',
+          requestedLocation: requestedLocation.label,
+          nearbyCenter: nearby?.center || requestedLocation.center,
+          error: `No road CCTV found within ${CCTV_NEARBY_RADIUS_KM} km of ${requestedLocation.label}`,
+          ...summarize(),
+        };
+      }
+      const selected = cctv.selectCamera(nearest.id);
+      const focusResult = selected
+        ? cctv.focusCamera(nearest.id, 1.8)
+        : CCTV_FOCUS_RESULT.NO_ACTIVE_CAMERA;
+      return {
+        action: 'control_cctv',
+        mode: 'nearest',
+        requestedLocation: requestedLocation.label,
+        nearbyCenter: nearby?.center || requestedLocation.center,
+        ...summarize(),
+        ...cctvVoiceFocusOutcome(focusResult, { cameraSelected: !!selected }),
+      };
+    }
     const nearestId = cctv.focusNearest({ focus: false });
     const focusResult = nearestId
       ? cctv.focusCamera(nearestId, 1.8)

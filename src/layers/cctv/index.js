@@ -122,6 +122,7 @@ export {
   CCTV_PROJECTION_OVERLAY_SOURCE_ID,
   CCTV_PROJECTION_OVERLAY_SOURCE_OPTIONS,
 } from './policy.js';
+export { CCTV_NEARBY_RADIUS_KM } from './nearby.js';
 
 export { createCctvSource } from './source.js';
 

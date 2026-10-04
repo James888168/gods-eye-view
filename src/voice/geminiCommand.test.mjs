@@ -112,6 +112,20 @@ test('Gemini command endpoint maps nearby and nearest CCTV language to one actio
       '打開最近的道路攝影機',
       { name: 'control_cctv', args: { mode: 'nearest' } },
     ],
+    [
+      '顯示永和附近的省道 CCTV',
+      {
+        name: 'control_cctv',
+        args: { mode: 'nearby', locationQuery: '新北市永和區' },
+      },
+    ],
+    [
+      '打開永和最近的公路 CCTV',
+      {
+        name: 'control_cctv',
+        args: { mode: 'nearest', locationQuery: '新北市永和區' },
+      },
+    ],
   ]);
   const handler = geminiProvider.createGeminiCommandHandler({
     resolveApiKey: () => 'server-gemini-secret',

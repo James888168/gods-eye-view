@@ -1860,6 +1860,116 @@ test('voice CCTV nearby mode enables the layer and delegates to the existing nea
   ]);
 });
 
+test('voice CCTV nearby mode resolves a named Yonghe center before selecting cameras', async () => {
+  let enabled = false;
+  const calls = [];
+  const cctv = {
+    getUIState: () => ({ cameras: [] }),
+    async showNearby(options) {
+      calls.push(options);
+      return { count: 2, center: options.center };
+    },
+  };
+  const dataManager = {
+    layers: new Map([['cctv', { module: cctv }]]),
+    isEnabled: () => enabled,
+    async setEnabled(layerId, value, options) {
+      calls.push(['enable', layerId, value, options]);
+      enabled = value;
+      return true;
+    },
+  };
+  const placeSearch = {
+    async geocode(query) {
+      assert.equal(query, '新北市永和區');
+      return {
+        place: {
+          lat: 25.009235,
+          lng: 121.5200703,
+          label: '永和區, 秀朗, 新北市, 臺灣',
+        },
+        answered: true,
+      };
+    },
+  };
+
+  const result = await controlCctv(
+    dataManager,
+    { mode: 'nearby', locationQuery: '永和' },
+    null,
+    { placeSearch },
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(calls, [
+    ['enable', 'cctv', true, { origin: 'voice' }],
+    {
+      center: { lat: 25.009235, lon: 121.5200703 },
+      maxDistanceKm: 10,
+    },
+  ]);
+  assert.deepEqual(result.nearbyCenter, {
+    lat: 25.009235,
+    lon: 121.5200703,
+  });
+});
+
+test('voice CCTV nearest mode selects the nearest camera from the named Yonghe subset', async () => {
+  const calls = [];
+  let activeId = null;
+  const cctv = {
+    getUIState: () => ({ cameras: [], activeCameraId: activeId }),
+    async showNearby(options) {
+      calls.push(['nearby', options]);
+      return {
+        count: 2,
+        center: options.center,
+        cameras: [
+          { id: 'thb-yonghe-road', name: '台64線 · W · 27K+961' },
+          { id: 'freeway-yonghe-road', name: '國道3甲 · W · 0K+180' },
+        ],
+      };
+    },
+    selectCamera(id) {
+      calls.push(['select', id]);
+      activeId = id;
+      return true;
+    },
+    focusCamera(id, duration) {
+      calls.push(['focus', id, duration]);
+      return CCTV_FOCUS_RESULT.FOCUSED;
+    },
+  };
+  const dataManager = {
+    layers: new Map([['cctv', { module: cctv }]]),
+    isEnabled: () => true,
+  };
+  const placeSearch = {
+    async geocode(query) {
+      assert.equal(query, '新北市永和區');
+      return { place: { lat: 25.009235, lng: 121.5200703 }, answered: true };
+    },
+  };
+
+  const result = await controlCctv(
+    dataManager,
+    { mode: 'nearest', locationQuery: '新北市永和區' },
+    null,
+    { placeSearch },
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(calls, [
+    [
+      'nearby',
+      { center: { lat: 25.009235, lon: 121.5200703 }, maxDistanceKm: 10 },
+    ],
+    ['select', 'thb-yonghe-road'],
+    ['focus', 'thb-yonghe-road', 1.8],
+  ]);
+  assert.equal(result.activeCameraId, 'thb-yonghe-road');
+});
+
 test('voice CCTV nearest mode delegates to the existing nearby-subset nearest control', async () => {
   const calls = [];
   const cctv = {

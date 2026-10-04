@@ -19,7 +19,7 @@ const GEMINI_ACTION_DESCRIPTIONS = Object.freeze({
   orbit_around_target:
     'MUST use orbit_around_target when the user asks to orbit, circle, or rotate around a current target or place (for example, 「繞著台北 101 轉一圈」). Use degrees 360 and duration 8 when the user does not specify them.',
   control_cctv:
-    'MUST use control_cctv for Taiwan CCTV requests. Use mode "nearby" for 「顯示這附近的 CCTV」, 「顯示附近的道路攝影機」, or 「顯示附近監視器」; use mode "nearest" for 「打開最近的 CCTV」 or 「打開最近的道路攝影機」. This reuses the current viewport nearby CCTV set and its existing live viewer.',
+    'MUST use control_cctv for Taiwan CCTV requests. Use mode "nearby" for 「顯示這附近的 CCTV」, 「顯示附近的道路攝影機」, 「顯示永和附近的省道 CCTV」, or 「顯示附近監視器」; use mode "nearest" for 「打開最近的 CCTV」, 「打開最近的道路攝影機」, or 「打開永和最近的公路 CCTV」. When the request names a place, preserve it in locationQuery so the app resolves that place before selecting cameras. This reuses the existing live viewer.',
   unsupported_action:
     'MUST use unsupported_action when no provided function can safely complete the user request (for example, 「幫我讓天空下雪」). Never force an unsupported request into the closest action; the app will show 「目前這個操作尚未支援。」.',
 });
@@ -34,6 +34,10 @@ const GEMINI_ROUTER_SCHEMAS = Object.freeze({
         mode: {
           type: 'string',
           enum: ['nearby', 'nearest'],
+        },
+        locationQuery: {
+          type: 'string',
+          maxLength: 120,
         },
       },
       required: ['mode'],

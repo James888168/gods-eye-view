@@ -2,7 +2,8 @@ import { CCTV_SOURCE_FETCH_TIMEOUT_MS } from './constants.js';
 
 export const TAIWAN_FREEWAY_FEED_URL =
   'https://tisvcloud.freeway.gov.tw/history/motc20/CCTV.xml';
-export const TAIWAN_FREEWAY_CAMERA_ID = 'CCTV-N3N-N-0.040-M';
+// Official NFB catalog camera nearest the verified Yonghe district anchor.
+export const TAIWAN_FREEWAY_CAMERA_ID = 'CCTV-N3A-W-0.180-M';
 
 function xmlText(block, name) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -70,8 +71,8 @@ function cameraFromXml(xml, cameraId) {
     return {
       id: cameraId,
       name: [roadName, direction, mile].filter(Boolean).join(' · '),
-      city: '南港',
-      cityId: 'taiwan-nangang',
+      city: '台灣',
+      cityId: 'taiwan',
       provider: '交通部高速公路局',
       lat,
       lon,

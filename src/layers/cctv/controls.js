@@ -5,7 +5,11 @@ import {
   DEFAULT_CAMERA_CALIBRATION,
   CALIBRATION_RANGE_FLOOR_M,
 } from './policy.js';
-import { CCTV_NEARBY_LIMIT, selectNearbyCameras } from './nearby.js';
+import {
+  CCTV_NEARBY_LIMIT,
+  CCTV_NEARBY_RADIUS_KM,
+  selectNearbyCameras,
+} from './nearby.js';
 
 export function createControls({ state: layerState, services, parts, source }) {
   const { holdContinuousRender, releaseContinuousRender } = services.render;
@@ -375,6 +379,9 @@ export function createControls({ state: layerState, services, parts, source }) {
       );
       const selected = selectNearbyCameras(layerState._catalog, center, {
         limit,
+        maxDistanceKm: Number.isFinite(Number(options.maxDistanceKm))
+          ? Math.max(0, Number(options.maxDistanceKm))
+          : CCTV_NEARBY_RADIUS_KM,
         distanceFor: parts.model.haversineKm,
       });
       const distances = new Map(

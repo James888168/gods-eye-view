@@ -458,16 +458,18 @@ test('Gemini zh-TW Yonghe text hooks route exact transcripts once without camera
       { name: 'fly_to_location', args: { query: '新北市永和區' } },
     ],
     [
-      '顯示永和附近的 CCTV',
-      { name: 'control_cctv', args: { mode: 'nearby' } },
+      '顯示永和附近的省道 CCTV',
+      {
+        name: 'control_cctv',
+        args: { mode: 'nearby', locationQuery: '新北市永和區' },
+      },
     ],
     [
-      '打開永和最近的 CCTV',
-      { name: 'control_cctv', args: { mode: 'nearest' } },
-    ],
-    [
-      '顯示永和附近的水利 CCTV',
-      { name: 'control_cctv', args: { mode: 'nearby' } },
+      '打開永和最近的公路 CCTV',
+      {
+        name: 'control_cctv',
+        args: { mode: 'nearest', locationQuery: '新北市永和區' },
+      },
     ],
   ]);
   const session = createGeminiSession({
@@ -513,19 +515,23 @@ test('Gemini zh-TW Yonghe text hooks route exact transcripts once without camera
   assert.deepEqual(requests, [...commandResults.keys()]);
   assert.deepEqual(actions, [
     { name: 'fly_to_location', args: { query: '新北市永和區' } },
-    { name: 'control_cctv', args: { mode: 'nearby' } },
-    { name: 'control_cctv', args: { mode: 'nearest' } },
-    { name: 'control_cctv', args: { mode: 'nearby' } },
+    {
+      name: 'control_cctv',
+      args: { mode: 'nearby', locationQuery: '新北市永和區' },
+    },
+    {
+      name: 'control_cctv',
+      args: { mode: 'nearest', locationQuery: '新北市永和區' },
+    },
   ]);
-  assert.equal(clientContent.length, 4);
+  assert.equal(clientContent.length, 3);
   assert.match(clientContent[0].turns[0].parts[0].text, /已移動地圖視角/);
   assert.doesNotMatch(clientContent[0].turns[0].parts[0].text, /攝影機/);
   assert.match(clientContent[1].turns[0].parts[0].text, /沒有找到可用的道路攝影機/);
   assert.match(clientContent[2].turns[0].parts[0].text, /沒有可開啟的道路攝影機/);
-  assert.match(clientContent[3].turns[0].parts[0].text, /沒有找到可用的道路攝影機/);
-  assert.equal(logs.filter((message) => message.startsWith('[Gemini Transcript] final:')).length, 4);
-  assert.equal(logs.filter((message) => message.startsWith('[Command Router] request:')).length, 4);
-  assert.equal(logs.filter((message) => message.startsWith('[GEV Action] start:')).length, 4);
+  assert.equal(logs.filter((message) => message.startsWith('[Gemini Transcript] final:')).length, 3);
+  assert.equal(logs.filter((message) => message.startsWith('[Command Router] request:')).length, 3);
+  assert.equal(logs.filter((message) => message.startsWith('[GEV Action] start:')).length, 3);
   session.stop();
 });
 

@@ -61,6 +61,10 @@ test('Gemini tool descriptions state the required command triggers', () => {
     declarations[4].parametersJsonSchema.properties.mode.enum,
     ['nearby', 'nearest'],
   );
+  assert.equal(
+    declarations[4].parametersJsonSchema.properties.locationQuery.type,
+    'string',
+  );
   assert.match(
     declarations[5].description,
     /unsupported_action.*尚未支援/i,

@@ -1,5 +1,6 @@
 const EARTH_RADIUS_KM = 6371;
 export const CCTV_NEARBY_LIMIT = 20;
+export const CCTV_NEARBY_RADIUS_KM = 10;
 
 function finiteCoordinate(value) {
   return Number.isFinite(Number(value));
@@ -31,13 +32,20 @@ export function haversineKm(lat1, lon1, lat2, lon2) {
 export function selectNearbyCameras(
   cameras,
   center,
-  { limit = CCTV_NEARBY_LIMIT, distanceFor = haversineKm } = {},
+  {
+    limit = CCTV_NEARBY_LIMIT,
+    maxDistanceKm = Number.POSITIVE_INFINITY,
+    distanceFor = haversineKm,
+  } = {},
 ) {
   const centerLat = Number(center?.lat);
   const centerLon = Number(center?.lon);
   const max = Number.isFinite(Number(limit))
     ? Math.max(0, Math.floor(Number(limit)))
     : CCTV_NEARBY_LIMIT;
+  const radiusKm = Number.isFinite(Number(maxDistanceKm))
+    ? Math.max(0, Number(maxDistanceKm))
+    : Number.POSITIVE_INFINITY;
   if (
     max === 0 ||
     !finiteCoordinate(centerLat) ||
@@ -56,7 +64,7 @@ export function selectNearbyCameras(
     if (!id || seen.has(id) || !finiteCoordinate(lat) || !finiteCoordinate(lon))
       continue;
     const distanceKm = Number(distanceFor(centerLat, centerLon, lat, lon));
-    if (!Number.isFinite(distanceKm)) continue;
+    if (!Number.isFinite(distanceKm) || distanceKm > radiusKm) continue;
     seen.add(id);
     candidates.push({ camera: item, distanceKm });
   }

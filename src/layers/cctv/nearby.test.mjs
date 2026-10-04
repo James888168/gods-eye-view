@@ -48,6 +48,24 @@ test('nearby selection returns an empty list for an invalid center or empty cata
   );
 });
 
+test('Yonghe nearby selection keeps official road cameras inside the bounded radius', () => {
+  const result = selectNearbyCameras(
+    [
+      camera('thb-yonghe-road', 24.99188, 121.5186, '交通部公路局'),
+      camera('freeway-yonghe-road', 25.0160514467741, 121.550486461248, '交通部高速公路局'),
+      camera('taipei-far', 25.0471904482179, 121.622958178959, '交通部高速公路局'),
+    ],
+    { lat: 25.009235, lon: 121.5200703 },
+    { maxDistanceKm: 10 },
+  );
+
+  assert.deepEqual(
+    result.map(({ camera: item }) => item.id),
+    ['thb-yonghe-road', 'freeway-yonghe-road'],
+  );
+  assert.ok(result.every(({ distanceKm }) => distanceKm <= 10));
+});
+
 test('a second nearby query replaces the first subset instead of accumulating markers', () => {
   const cameras = [
     camera('taipei', 25.033, 121.5654),
