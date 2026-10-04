@@ -200,7 +200,8 @@ source defaults, credentials, quotas, data interpretation or visual behavior.
 ## Local search, regional context, voice and setup
 
 Node-only exports `server/providers/overpass`, `server/providers/military-installations`,
-`server/providers/regional` and `server/providers/openai` own request handling
+`server/providers/regional`, `server/providers/openai` and `server/providers/gemini`
+own request handling
 without importing the standalone configuration or browser rendering. Overpass
 separates query admission, geometry simplification, cache and transport; military
 search shares the bounded transport. Regional place/news/weather acquisition is

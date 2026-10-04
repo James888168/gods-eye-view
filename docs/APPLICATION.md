@@ -156,23 +156,31 @@ routing and regional caches. Request parameters cannot override these endpoints.
 ### Voice connections and controls
 
 Voice controls accept an action runner and a controller factory through
-`createVoiceCommands` (`./voice/commands`). The default Realtime controller owns
+`createVoiceCommands` (`./voice/commands`). The bundled adapters are OpenAI
+Realtime and Gemini Live; provider selection is normalized and persisted by
+`./voice/voiceProviderPreferences`. The default Realtime controller owns
 microphone tracks, playback, push-to-talk, tool cancellation and radio handoff.
 Its backend supplies `requestToken({ tier, signal })` and
 `negotiate({ offerSdp, credential, signal })`. The Realtime-compatible adapter
 (`./voice/realtime-backend`) accepts separate token and connection transports
-and endpoints. Only the short-lived client secret reaches the SDP endpoint.
-Stopping or ending the application lifetime aborts connection requests and
-rejects delayed responses; a new start requests a fresh secret. Secret expiry
-limits connection creation and does not describe the connected session lifetime.
+and endpoints. Gemini Live uses its own audio/session adapter and server-only
+`/api/gemini/live-token` and `/api/gemini/command` routes; finalized transcripts
+are routed to one allowlisted GEV action, rather than being executed by the
+live session directly. Only short-lived credential material reaches the
+browser. Stopping or ending the application lifetime aborts connection
+requests and rejects delayed responses; a new start requests a fresh secret.
+Secret expiry limits connection creation and does not describe the connected
+session lifetime.
 
 `createStandaloneApplication({ voice })` passes these construction options to
 the controls. An incompatible protocol needs a separate controller adapter;
-changing an endpoint alone does not translate protocol messages. No alternate
-model is bundled by this extraction. The Node Realtime provider accepts
+changing an endpoint alone does not translate protocol messages. The Node
+Realtime provider accepts
 `realtime: { endpoint, models: { standard, mini }, resolveApiKey, fetchImpl }`;
-existing environment variables remain the default configuration. Model choices
-come from server configuration. Keep secret keys in the server adapter.
+existing environment variables remain the default configuration. The Gemini
+provider reads `GEMINI_API_KEY` server-side and keeps its command allowlist in
+the Gemini adapter. Model choices come from server configuration. Keep secret
+keys in the server adapter.
 Tool schemas, model defaults and cost estimates are unchanged. Unknown model
 IDs retain the existing conservative estimate until their rates are registered.
 

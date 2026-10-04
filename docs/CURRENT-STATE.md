@@ -1,5 +1,28 @@
 # God's Eye View Current State
 
+## Taiwan CCTV and Gemini Live provider update — October 4, 2026
+
+- The CCTV catalog now includes Taiwan Freeway Bureau and Taiwan Highway / THB
+  road-camera packs, plus the Taipei Water Office JPEG snapshot pack. The
+  Taipei Water pack uses the existing CCTV frame path and is enabled unless
+  `CCTV_TAIPEI_WATER_ENABLED=0`; its snapshots are not HLS or MJPEG streams.
+- `control_cctv` normalizes `永和` to `新北市永和區`. Named nearby and nearest
+  requests use the existing 10 km / 20-camera bound, then select the nearest
+  camera from that bounded set. Gemini's Traditional-Chinese command examples
+  route through the same `control_cctv` action rather than a second CCTV path.
+- Voice now has selectable OpenAI Realtime and Gemini Live adapters. OpenAI
+  remains the default; Gemini Live keeps `GEMINI_API_KEY` server-side, obtains
+  short-lived live credentials through `/api/gemini/live-token`, and sends each
+  finalized transcript to `/api/gemini/command`, which returns one allowlisted
+  action for the existing GEV runner. Simplified-Chinese control transcripts,
+  including nearby/nearest CCTV requests, are covered by the existing focused
+  voice tests.
+- The supported local startup path remains `npm run doctor`, `npm run dev`, or
+  `./scripts/dev-fresh.sh`, serving `http://localhost:4173`. Gemini credentials
+  must be supplied through the server environment or `.env`; the current
+  setup doctor and `dev-fresh.sh` Keychain ladder do not resolve Gemini as a
+  Keychain credential.
+
 ## Cyber HUD — September 23, 2026
 
 Display > HUD > Layout includes Cyber, also available through the HUD voice
@@ -2734,7 +2757,7 @@ Historical planning documents may not match runtime behavior.
 - Scene/HUD/style systems in `src/ui.js` and `src/hud.js`
 - Layer management in `src/data/manager.js`
 - Map stack switching in `src/mapStackController.js`
-- Voice control in `src/voice/` (OpenAI Realtime over WebRTC)
+- Voice control in `src/voice/` (OpenAI Realtime and Gemini Live adapters)
 - Voice map whiteboard annotations in `src/annotations/`
 - 3D aircraft/model tracking surfaces in `src/data/flights.js` and `src/data/militaryFlights.js`
 - Detection overlay and tracked-target readout in `src/data/detection.js`, `src/data/detectionDraw.js`, and `src/data/trackedReadout.js`
@@ -2757,7 +2780,7 @@ its criteria cannot be silently ignored.
 | Satellites             | CelesTrak                                                                                                                                                                                       | `src/data/satellites.js`                              | `/api/celestrak`                                         | 120s                                                                              |
 | Space Missions (30d)   | Launch Library 2 + CelesTrak                                                                                                                                                                    | `src/data/rocketLaunches.js`                          | `/api/launches` + `/api/celestrak/active`                | 5 min                                                                             |
 | Traffic                | OSM Overpass (+ optional TomTom live flow)                                                                                                                                                      | `src/data/traffic.js`                                 | `/api/overpass` + `/api/tomtom`                          | viewport-driven                                                                   |
-| CCTV                   | Austin + Caltrans (CA) + TfL London + Ontario 511 + Fintraffic (FI) + DriveBC (BC) + TxDOT (TX) + Estonia (Tallinn, Tarktee) + Live Traffic NSW + Open Calgary Open Data + Street View fallback | `src/data/cctv.js`                                    | `/api/cctv`                                              | 10s (active)                                                                      |
+| CCTV                   | Austin + Caltrans (CA) + TfL London + Ontario 511 + Fintraffic (FI) + DriveBC (BC) + TxDOT (TX) + Estonia (Tallinn, Tarktee) + Live Traffic NSW + Open Calgary Open Data + Taiwan Freeway + Taiwan Highway / THB + Taipei Water JPEG snapshots + Street View fallback | `src/data/cctv.js`                                    | `/api/cctv`                                              | 10s (active)                                                                      |
 | Radio                  | Radio Browser (public-domain station directory)                                                                                                                                                 | `src/data/radio.js`                                   | `/api/radio/stations`, `/api/radio/click/:uuid`          | 45 min directory refresh                                                          |
 | Transit 🚌             | Operator GTFS-Realtime VehiclePositions (7 keyless regions, `src/data/transitFeeds.js`)                                                                                                         | `src/layers/transit/` via `src/app/layers/transit.js` | `/api/transit`                                           | 15s (poll + delayed playback)                                                     |
 | Bikeshare 🚲           | GBFS (Lyft + BCycle)                                                                                                                                                                            | `src/data/bikeshare.js`                               | `/api/gbfs`                                              | 60s                                                                               |
@@ -3603,7 +3626,11 @@ silently demoting every later lookup for the session.
 - Client render cap `VITE_AIS_LIVE_MAX_ROWS` (default 12,000); type-colored ship icons (tanker/cargo/passenger/fishing/tug); screen-space label clustering caps active labels at `VITE_AIS_LIVE_LABEL_MAX_ROWS` (default 900).
 - Click-to-inspect wired into the voice context store.
 
-### Voice Control (June 2026)
+### Voice Control (OpenAI Realtime baseline — June 2026)
+
+The current provider selection and Gemini Live command-routing contract are
+recorded in the October 4, 2026 update at the top of this document. The details
+below retain the OpenAI Realtime adapter's existing contract.
 
 `GEV MIC` button (bottom UI) starts an OpenAI Realtime session over WebRTC:
 
