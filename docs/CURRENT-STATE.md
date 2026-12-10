@@ -925,13 +925,40 @@ Tools, the panel that holds its row, and `set_panel_open` reaches it as
 "draw", "drawing" or "import"; the omnibar opens it by the same names. On a
 phone it sits collapsed in the Layers sheet under Data Layers.
 
-A finished drawn area or line opens its own card in Context ▸ Inspect
+Context ▸ Areas (`AreasPanel.vue`, model `src/ui/areaList.js`, state
+`src/ui/stores/areas.js`) is the one list of the places a person made: the
+shapes drawn by hand and every feature of each imported file. The tab
+(`Areas · N`, after Lists) shows while there is an area, or while Draw is
+on. Its head
+has a search, "+" (draws a rectangle and opens it) and an upload pictogram
+(Import's picker); while Draw is on, Draw's settings show here. Groups:
+Drawn first, then one per file in import order, each with its show/hide and
+a file's menu (Zoom to all, Remove file). Remove, as in Runs, puts a tickbox
+on every drawn shape and every file (a file's features go with it) and
+offers Remove (the ticked ones), Remove all (ticks every one first; while
+searching, only the shapes that match) and Cancel; a removal asks once.
+A group of more than 20 opens folded; rows page by ten and sort by
+last used, name or size; the search opens the groups it matches. Area ids
+are `drawn:<markId>` and `import:<importId>:<index>`; a run's scope names
+its area (`areaId`). A row opens the area's page (`AreaPage.vue`): "‹ All
+areas", its name and what it is (Drawn · kind · size, or file · feature i of
+n · kind · size), Zoom, Copy GeoJSON (not for a hidden shape or one across
+±180°, with the reason), for a drawn shape What's inside and its colour,
+name, show/hide and remove controls, the workflows that run on it, and "Runs here",
+each opening its run. A click on an imported feature on the map opens its
+page; the open area is outlined and filled in cyan
+(`src/ui/areaHighlight.js`, points excepted). A finished drawn area or line
+opens its page too; removing the shape or its file returns to the list.
+Inspect no longer lists drawn shapes, and a drawn shape's card has no Pin:
+its Areas button opens the shape's page instead, so a drawn shape lives in
+Areas and Pinned keeps the things the map shows (vessels, places, cameras).
+
+What's inside opens the shape's own card in Context ▸ Inspect
 (`src/ui/drawnShapeCards.js`; a place card of kind `drawn` at the shape's
 centre, `drawnPlaceIdentity` in `src/ui/placeCard.js`). It leads with the
 shape's figures (Area, Perimeter and Points, or Length and Points), then its
 centre and extent, and lists the workflows that can run on it ("Run a
-workflow here"); it has no weather or daylight strip. Each shape's row in
-Draw has a Details button that opens the card again. Renaming or reshaping
+workflow here"); it has no weather or daylight strip. Renaming or reshaping
 the shape reads the card again, and removing the shape closes it.
 
 Workflows lists the registered analysis workflows (docs/TOOLS.md, "Workflows
@@ -955,17 +982,20 @@ card opens Setup on that shape. The list
 follows the selection and the drawings; Run refuses when the place it shows
 has gone rather than run somewhere else. Setup keeps what was entered
 (numbers are held to their limits, and an emptied one takes its default). A
-workflow that does not fit the place says so (Next satellite pass does not
+workflow that does not fit the place says so (Next pass of a satellite does not
 start from a moving item: an aircraft, a ship or a satellite), and one
 already running cannot start again. A started run shows in Context ▸ Runs in
-place of Setup: a tab that shows while the session has runs. The tab names
-the list, so the list card's own head is for screen readers only
-(`hideHead`). A count row under it ("2 runs") has Remove, the kit action
-button in Areas' place for Select: it puts a tick box where each row's
-status tick was (a row click ticks it) and offers Remove, Remove all and
-Cancel. Either removal asks first ("Remove 1 run?" or "Remove all N runs?",
-which runs leave the map, and that drawn areas stay). Each row reads the run's name (its
-place and workflow, "Area 3 · Satellite passes", or the name given with
+place of Setup: a tab that shows while the session has runs. A search finds
+runs by name and lists the first five areas it matches above them; a run
+made on an area names it at the row's end, a link in the area's colour that
+opens its page. Over ten places, Setup's "Runs on" has a filter. The tab
+names the list, so the list card's own head is for screen readers only
+(`hideHead`). A count row under the search ("2 runs") has Remove, the kit
+action button in the same place as Areas' Remove: it puts a tick box where each
+row's status tick was (a row click ticks it) and offers Remove, Remove all
+and Cancel. Either removal asks first ("Remove 1 run?" or "Remove all N
+runs?", which runs leave the map, and that drawn areas stay). Each row reads the run's name (its
+place and workflow, "Area 3 · Imaging passes", or the name given with
 Rename) over one line: a passes run's next pass counting down, a refused
 run's reason, else when it ran. A row opens the run and frames the camera as
 its workflow says (`frame`: the area for Recent Imagery, the district at its
@@ -989,7 +1019,7 @@ same settings and place replaces the ended one it repeats, marks and all, so
 Run pressed twice leaves one run. A run's marks belong to the run: they stay
 out of Draw and its mark limit, Clear and Undo leave them, and they never
 move the camera on their own. Core's workflows are Live cameras here (public
-cameras in the area or around the point, `find_cctv_cameras`), Satellite
+cameras in the area or around the point, `find_cctv_cameras`), Imaging
 passes (`satellite_passes`: the low-orbit satellites of a category, imaging
 by default, or matching a name, that can image the place, listed under
 Coming up, its next pass, and Recent, its last. Each row says how, from the
@@ -1003,19 +1033,26 @@ high it rises). A drawn shape counts by its farthest corner. Show "Can image
 it", the default, keeps swath and reach passes in light, and a note counts
 the satellites left out because they reach the place only at the edge;
 "Every pass overhead" adds edge and dark passes and satellites without
-sensor data, and only then shows the lowest peak elevation for them. A
-constellation's passes (the pack's `constellation`: ICEYE, WorldView Legion,
-COSMO-SkyMed) sit together under its name with a count, folded to its first
-pass until the heading is pressed.
-Each row counts down to its pass ("in 12:34", "Up now · 3:20 left", then its
-age; `countdownText` in `src/ui/contextTime.js`), and has a Path button that
-draws its ground track on the map and flies the camera out above the place
-far enough to show it. Path is pressed while that track is on the map and
-takes it off again; after Hide on map it draws it again. A recent swath pass in light of Sentinel-2A, 2B or 2C,
-Landsat 8 or 9, or NOAA-21 also has an Image button: it turns Recent Imagery
-on over the place, filtered to that satellite, with that day pinned
-(`showPassImagery` in `src/ui/imageryHere.js`), and shows it in Inspect over
-the card) and Next satellite pass (`next_satellite_pass`: the next pass
+sensor data, and only then shows the lowest peak elevation for them. The run
+asks for every satellite (`limit` up to 1,000; a chat answer keeps 60) and
+shows it in `src/ui/views/panels/RunPassList.vue`, a row per satellite: a
+card for the soonest pass that can image the place (when it images it, how
+far its ground track passes, the sun, its highest point and its sensor),
+with Path, which draws its ground track (pressed while it shows; after Hide
+on map it draws it again), and Open; a
+bar from hours back to hours ahead with a line at the current time; then
+"Coming up · n satellites", soonest first, and "Recent · n satellites",
+newest first, by day, 20 at a time with "Show 20 more". Each row leads with
+the satellite's name and its countdown ("in 12 min", "3:20 left", then its
+age; `countdownText` in `src/ui/contextTime.js`), with its time, distance
+from the track and, past one, how many passes it has in the window under
+it. A row's click puts its pass in the card and shows its path. A recent
+swath pass in light of Sentinel-2A, 2B or 2C, Landsat 8 or 9, or NOAA-21
+has a camera mark in its row, and its card ("Recent pass", "Imaged it") an
+Image button: it turns Recent Imagery on over the place, filtered to that
+satellite, with that day pinned (`showPassImagery` in
+`src/ui/imageryHere.js`), and shows it in Inspect over the card) and Next pass
+of a satellite (`next_satellite_pass`: the next pass
 over the place of a satellite by name or NORAD number, the ISS when no name
 is typed and no category picked (Setup's name box starts empty, with a grey
 ISS); a name several satellites share, such as Sentinel-2, a constellation,
@@ -10465,7 +10502,7 @@ request viewbox and continues searching without that geographic preference.
 ### Manual Whiteboard Drawing
 
 - TOOLS ▸ **Draw** turns the globe into a whiteboard drawn by hand. Pick a shape (icon buttons for Area, Rectangle, Freehand, Line and Pin) and a colour swatch for the next shape, click the vertices on the real world, and finish. A rectangle is dragged corner to corner, or clicked at two opposite corners; its sides run along meridians and parallels. Freehand is drawn with the button held down and finishes when it is let go: the samples (one per 3 px or more of movement, at most 4,096) are thinned to 0.5% of the outline's size and rounded off with two passes of corner cutting (`freehandRing` in `src/annotations/drawMode.js`). While a drag draws, the camera is held still; a release the map never reports (one with Shift, Ctrl or Alt held) is closed by the next press, which finishes a freehand stroke as drawn or takes a rectangle's opposite corner. Both finish as an area. **Keyboard contract, live only while Draw is on and never while you are typing in another field:** Enter finishes the shape (as does a double-click, and the two cannot both submit it — the session is replaced before the annotate call is awaited); Backspace removes the last vertex of a clicked shape; Esc cancels the shape in progress, a drag included, and a second Esc — Esc on an empty session — leaves draw mode. Draw has no Clear of its own: the map's marks chip (“● 3 Clear”) wipes the board in one undoable step.
-- **Drawn shapes are listed under Draw like Import's files** (`src/ui/views/panels/DrawMarkList.vue`, rows worded by `presentDrawMarks` in `src/annotations/drawMarks.js`): one row per hand-drawn mark (`manual: true`; voice marks are not listed) with its colour swatch, its name, and show/hide, fly-to and remove. The draw tool publishes the rows with the rest of its controls and answers the row actions (`renameDrawMark`, `recolorDrawMark`, `toggleDrawMark`, `flyToDrawMark`, `removeDrawMark`) through the display store; it republishes on the engine's `onChange`, so a voice clear or an expiry updates the list. Rows are keyed and updated in place: a board change never takes a name being typed (the field keeps its draft while focused) or the button under a click. The name is saved on Enter or on leaving the field, once; Esc restores it, before anything else and with the row's colours open too. Both keep focus in the field, so neither drops it to the page or leaves Draw. The swatch opens the five colours right after it (shown at the end of the row), with the current colour focused; the arrows, Home and End try another, and a click or Esc closes them and returns focus to the swatch. Both colour groups (the next shape's and a row's) are one `DrawSwatches` radio group with a single tab stop, coloured from `DRAW_COLOR_CSS`; on touch screens each dot answers a 24 px target. An unnamed shape's name field shows its kind. Under the name, a line's row shows its length and a drawn area's row its size and perimeter (`26.8 ha · perimeter 2.1 km`; `drawMarkMeasure`), in the page's language and in whole metres below 100 m; a pin shows none. On the map a line's label carries its length and a drawn area's label its size, named or not, and a rename or recolour keeps it (`Ridge walk — 950 m`, `Depot — 26.8 ha`). **Hidden** keeps a mark on the board at alpha 0, and the world renderer takes every one of its entities out (`show = false`), so no material that keeps its own colour (the line's flowing stroke) still paints it; the screen renderer does not project a hidden callout, so it cannot push a visible label aside; `fly_route` skips a hidden route; and with every mark hidden the annotations render hold is released. **Fly to** is an immediate navigation (`runImmediateNavigation('drawing', …)`), like Import's: Cockpit refuses it and a running orbit, follow or track lets go first. A line is framed by its whole path, across the antimeridian too.
+- **Drawn shapes are listed in Context ▸ Areas** (`src/ui/views/panels/AreasPanel.vue`, each shape's controls on its page in `DrawnShapeControls.vue`, rows worded by `presentDrawMarks` in `src/annotations/drawMarks.js`): one row per hand-drawn mark (`manual: true`; voice marks are not listed) with its colour swatch, its name, and show/hide, fly-to and remove. The draw tool publishes the rows with the rest of its controls and answers the row actions (`renameDrawMark`, `recolorDrawMark`, `toggleDrawMark`, `flyToDrawMark`, `removeDrawMark`) through the display store; it republishes on the engine's `onChange`, so a voice clear or an expiry updates the list. Rows are keyed and updated in place: a board change never takes a name being typed (the field keeps its draft while focused) or the button under a click. The name is saved on Enter or on leaving the field, once; Esc restores it, before anything else and with the row's colours open too. Both keep focus in the field, so neither drops it to the page or leaves Draw. The swatch opens the five colours right after it (shown at the end of the row), with the current colour focused; the arrows, Home and End try another, and a click or Esc closes them and returns focus to the swatch. Both colour groups (the next shape's and a row's) are one `DrawSwatches` radio group with a single tab stop, coloured from `DRAW_COLOR_CSS`; on touch screens each dot answers a 24 px target. An unnamed shape's name field shows its kind. Under the name, a line's row shows its length and a drawn area's row its size and perimeter (`26.8 ha · perimeter 2.1 km`; `drawMarkMeasure`), in the page's language and in whole metres below 100 m; a pin shows none. On the map a line's label carries its length and a drawn area's label its size, named or not, and a rename or recolour keeps it (`Ridge walk — 950 m`, `Depot — 26.8 ha`). **Hidden** keeps a mark on the board at alpha 0, and the world renderer takes every one of its entities out (`show = false`), so no material that keeps its own colour (the line's flowing stroke) still paints it; the screen renderer does not project a hidden callout, so it cannot push a visible label aside; `fly_route` skips a hidden route; and with every mark hidden the annotations render hold is released. **Fly to** is an immediate navigation (`runImmediateNavigation('drawing', …)`), like Import's: Cockpit refuses it and a running orbit, follow or track lets go first. A line is framed by its whole path, across the antimeridian too.
 - Runtime entry: `createApplicationTools` (`src/app/tools.js`, behind the `src/standalone/tools.js` shim) calls `initDrawTool({ viewer, annotations, navigation, publish, connect, markActions })` after `initAnnotations` and defers its `destroy()`, so disposing the shell returns every DOM listener, the pointer subscriptions, the preview draw sets, the borrowed click actions and the `window.__gevDrawTool` handle. The live preview (a dashed rubber band, dashed behind the surface too through the line's `depthFail` style, and a dot per vertex) is two sets on the renderer's draw port, so the tool does not reach Cesium; the rubber band follows each move's `pickPosition`, the dispatcher's sensor-corrected pick-buffer point, as clicks do. Its controls are Vue views in the TOOLS panel (`DrawControls.vue`, `DrawMarkList.vue`) that render what the tool publishes to the display store and call its actions. That handle (`setActive`, `setShape`, `addVertex(lon, lat)`, `finish`, `cancel`, `clearAll`, `marks`, `setColor`, `diagnostics`) is the no-mouse test seam.
 - **The pointer, for any other tool.** `createApplicationTools` also returns `pointer` (`data/inputOwnership.js`): `claim(owner, { onLost })` takes the pointer as Draw does, from any tool holding it, and returns its lease; `onLost` is called once when a newer claim takes it, and the tool turns itself off there; `release(lease)` gives it back; `isFree()` lets the application's own click handlers yield, as the layers' do.
 - **Row actions are an application's own.** `createApplicationTools({ drawMarkActions })` hands `initDrawTool` buttons for drawn areas' and lines' rows; the standalone shell passes none, so the open-source build shows no new button and makes no new request. Each action (`drawMarkActions` in `src/annotations/drawMarks.js`) is `{ id, icon, label(name), shapes: ['area', 'line'], accepts?(geometry, shape), run({ id, shape, name, title, geometry }) }`: the icon a Material Symbols name, the label worded by the application, `name` the person's own and `title` the row's (the name, else its kind: `Area`, `Line`), the geometry `drawMarkGeometry`'s `[lon, lat]` `Polygon` (closed; a `MultiPolygon` for an area handle with several parts) or `LineString`, longitudes wrapped into [-180, 180]. A pin, and a shape that crosses the antimeridian or has a part that cannot be given whole, has no geometry and is offered nothing. Malformed actions and repeated ids are dropped once, at construction. What `run` returns or resolves to is a note under the row (`role=status`; past 200 characters it is cut at a word with an ellipsis); the row is busy (`aria-disabled`, no second press) until it settles, a rejection or a throw clears the note and is logged (so an action words its own refusals and resolves with them), and a shape's note goes with the shape, so a late answer never lands on a removed one.
