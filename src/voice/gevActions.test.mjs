@@ -591,12 +591,36 @@ test('orbit_around_target uses the selected target and finite defaults', async (
 
   const result = await runner('orbit_around_target');
 
-  assert.equal(result.ok, true);
-  assert.equal(result.action, 'orbit_around_target');
+  assert.deepEqual(result, {
+    ok: true,
+    action: 'orbit_around_target',
+    target: 'current target',
+    degrees: 360,
+    duration: 8,
+  });
   assert.deepEqual(orbitCalls, [
     { target, degrees: 360, duration: 8 },
   ]);
   assert.deepEqual(order, ['stamp:target', 'release', 'cancel']);
+});
+
+test('orbit_around_target fails clearly when no target is available', async () => {
+  globalThis.window = globalThis.window || { clearTimeout, setTimeout, requestIdleCallback: null };
+  const { order, viewer, styleManager } = createVoiceNavigationHarness();
+  const runner = createGevActionRunner({
+    viewer,
+    styleManager,
+    dataManager: { layers: new Map(), getAll: () => [] },
+  });
+
+  const result = await runner('orbit_around_target');
+
+  assert.deepEqual(result, {
+    ok: false,
+    action: 'orbit_around_target',
+    error: 'No current target is available to orbit',
+  });
+  assert.deepEqual(order, []);
 });
 
 test('orbit_around_target flies a query first and then uses the viewport target', async () => {
@@ -658,7 +682,13 @@ test('orbit_around_target flies a query first and then uses the viewport target'
     duration: 10,
   });
 
-  assert.equal(result.ok, true);
+  assert.deepEqual(result, {
+    ok: true,
+    action: 'orbit_around_target',
+    target: '台北 101',
+    degrees: 360,
+    duration: 10,
+  });
   assert.deepEqual(searchCalls, ['台北 101']);
   assert.equal(orbitCalls.length, 1);
   assert.equal(orbitCalls[0].target, target);

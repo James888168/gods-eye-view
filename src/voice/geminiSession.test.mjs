@@ -270,10 +270,14 @@ test('Gemini interim transcripts do not reach the command router', async () => {
   session.stop();
 });
 
-test('Gemini finalized transcript routes one command to the existing GEV runner', async () => {
+test('Gemini finalized transcripts route existing fly and orbit actions to the GEV runner', async () => {
   let callbacks;
   const requests = [];
   const actions = [];
+  const commandResults = new Map([
+    ['帶我去台北 101', { name: 'fly_to_location', args: { query: '台北 101' } }],
+    ['繞著台北 101 轉一圈', { name: 'orbit_around_target', args: { query: '台北 101' } }],
+  ]);
   const live = { sendRealtimeInput() {}, sendToolResponse() {}, close() {} };
   const backend = {
     requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
@@ -284,10 +288,11 @@ test('Gemini finalized transcript routes one command to the existing GEV runner'
   };
   const commandTransport = async (url, options) => {
     requests.push({ url, options });
+    const transcript = JSON.parse(options.body).transcript;
     return {
       ok: true,
       async json() {
-        return { name: 'fly_to_location', args: { query: '台北 101' } };
+        return commandResults.get(transcript);
       },
     };
   };
@@ -303,22 +308,26 @@ test('Gemini finalized transcript routes one command to the existing GEV runner'
   });
 
   await session.start();
-  callbacks.onmessage({
-    serverContent: {
-      inputTranscription: {
-        text: '帶我去台北 101',
-      },
-    },
-  });
-  await new Promise((resolve) => setImmediate(resolve));
+  for (const transcript of commandResults.keys()) {
+    callbacks.onmessage({
+      serverContent: { inputTranscription: { text: transcript } },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+  }
 
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].url, '/api/gemini/command');
-  assert.deepEqual(JSON.parse(requests[0].options.body), {
-    transcript: '帶我去台北 101',
-  });
+  assert.deepEqual(
+    requests.map(({ url, options }) => ({
+      url,
+      transcript: JSON.parse(options.body).transcript,
+    })),
+    [
+      { url: '/api/gemini/command', transcript: '帶我去台北 101' },
+      { url: '/api/gemini/command', transcript: '繞著台北 101 轉一圈' },
+    ],
+  );
   assert.deepEqual(actions, [
     { name: 'fly_to_location', args: { query: '台北 101' } },
+    { name: 'orbit_around_target', args: { query: '台北 101' } },
   ]);
   session.stop();
 });
@@ -385,7 +394,13 @@ test('Gemini finalized transcript traces the router and action chain once', asyn
   let callbacks;
   const logs = [];
   let requests = 0;
-  const live = { sendRealtimeInput() {}, sendToolResponse() {}, close() {} };
+  const acknowledgements = [];
+  const live = {
+    sendRealtimeInput() {},
+    sendClientContent: (message) => acknowledgements.push(message),
+    sendToolResponse() {},
+    close() {},
+  };
   const backend = {
     requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
     connect: async ({ callbacks: nextCallbacks }) => {
@@ -429,6 +444,11 @@ test('Gemini finalized transcript traces the router and action chain once', asyn
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(requests, 1);
+  assert.equal(acknowledgements.length, 1);
+  assert.match(
+    acknowledgements[0].turns[0].parts[0].text,
+    /已回到地球全景/,
+  );
   assert.deepEqual(logs, [
     '[Gemini Transcript] interim: 返回地球全景',
     '[Gemini Transcript] final: 返回地球全景',
@@ -438,6 +458,88 @@ test('Gemini finalized transcript traces the router and action chain once', asyn
     '[GEV Action] success: zoom_to_globe',
   ]);
   session.stop();
+});
+
+test('Gemini fly acknowledgement follows the executed result for success, invalid args, and throws', async () => {
+  const cases = [
+    {
+      label: 'success',
+      args: { query: '台北 101' },
+      result: { ok: true, action: 'fly_to_location' },
+      expected: /已移動地圖視角/,
+      success: true,
+    },
+    {
+      label: 'invalid args',
+      args: {},
+      result: {
+        ok: false,
+        action: 'fly_to_location',
+        error: 'fly_to_location needs a location',
+      },
+      expected: /目前這個操作沒有完成/,
+      success: false,
+    },
+    {
+      label: 'execution error',
+      args: { query: '台北 101' },
+      error: new Error('navigation failed'),
+      expected: /目前這個操作沒有完成/,
+      success: false,
+    },
+  ];
+
+  for (const testCase of cases) {
+    let callbacks;
+    const actions = [];
+    const clientContent = [];
+    const live = {
+      sendRealtimeInput() {},
+      sendClientContent: (message) => clientContent.push(message),
+      close() {},
+    };
+    const session = createGeminiSession({
+      backend: {
+        requestToken: async () => ({ token: 'ephemeral', model: 'gemini-test-live' }),
+        connect: async ({ callbacks: nextCallbacks }) => {
+          callbacks = nextCallbacks;
+          return live;
+        },
+      },
+      commandTransport: async () => ({
+        ok: true,
+        async json() {
+          return { name: 'fly_to_location', args: testCase.args };
+        },
+      }),
+      runAction: async (name, args) => {
+        actions.push({ name, args });
+        if (testCase.error) throw testCase.error;
+        return testCase.result;
+      },
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+      createAudioPipeline: () => ({ start: async () => {}, stop() {}, interrupt() {}, play() {} }),
+    });
+
+    await session.start();
+    callbacks.onmessage({
+      serverContent: {
+        inputTranscription: { text: '帶我去台北 101', finished: true },
+      },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(clientContent.length, 1, testCase.label);
+    const acknowledgement = clientContent[0].turns[0].parts[0].text;
+    assert.match(acknowledgement, testCase.expected, testCase.label);
+    if (testCase.success)
+      assert.doesNotMatch(acknowledgement, /沒有完成/, testCase.label);
+    else assert.doesNotMatch(acknowledgement, /已移動地圖視角/, testCase.label);
+    assert.deepEqual(actions, [
+      { name: 'fly_to_location', args: testCase.args },
+    ]);
+    session.stop();
+  }
 });
 
 test('Gemini zh-TW Yonghe text hooks route exact transcripts once without camera claims', async () => {
@@ -648,6 +750,7 @@ test('Gemini unsupported_action is displayed without calling the GEV runner', as
   assert.deepEqual(actions, []);
   assert.equal(events.some((event) => event.speaker === 'ai'), false);
   assert.match(liveMessages[0].text, /目前這個操作尚未支援|This action is not supported yet/);
+  assert.doesNotMatch(liveMessages[0].text, /已完成|已移動/);
   session.stop();
 });
 
