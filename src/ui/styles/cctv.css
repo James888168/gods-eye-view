@@ -333,6 +333,19 @@
   color: var(--text-secondary);
 }
 
+#cctv-official-link {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #9defff;
+  text-decoration: underline;
+}
+
+#cctv-official-link[hidden] {
+  display: none;
+}
+
 #cctv-source-badge {
   align-self: flex-start;
   border: 1px solid rgba(0, 212, 255, 0.32);

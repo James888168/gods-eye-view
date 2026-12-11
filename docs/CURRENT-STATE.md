@@ -1,5 +1,32 @@
 # God's Eye View Current State
 
+## New Taipei TDX CCTV positions — December 11, 2026
+
+- A new `tdx-new-taipei` CCTV pack (`server/providers/cctv/tdxCity.js`) loads
+  New Taipei City camera positions from the TDX
+  `/v2/Road/Traffic/CCTV/City/NewTaipei` API. It is off unless both
+  `TDX_CLIENT_ID` and `TDX_CLIENT_SECRET` are set in the server environment,
+  and `CCTV_TDX_NTPC_ENABLED=0` turns it off. No credential is stored in the
+  repository.
+- New Taipei's TDX records only point to an HTML viewer page on
+  `atis.ntpc.gov.tw`, so these cameras show a position plus an
+  "Official camera page ↗" link in the CCTV panel. The page opens on the
+  official site in a new tab; it is never embedded, framed or proxied, and the
+  frame and media routes never fetch it. Only HTTPS links on the exact
+  `atis.ntpc.gov.tw` host are accepted (`src/sources/cctvOfficialPage.js`).
+- The TDX access token is cached for its lifetime and renewed 10 minutes
+  before expiry, with one renewal in flight, at most 4 token calls per rolling
+  minute (TDX's published limit is 20 per minute per IP, see the
+  tdxmotc/SampleCode README cited in `DATA_SOURCES.md`) and a 60-second wait
+  after a failure. The camera list is cached for one hour and the last good
+  list is kept when TDX is unreachable.
+- Taipei City's TDX CCTV records point to 交工處 video that needs an
+  application and contract, so they are not loaded. Water Resources Agency
+  camera images were not added because their stations and image hosts could
+  not be confirmed.
+- Tests: `node --test server/providers/cctv/*.test.mjs` (includes
+  `tdxCity.test.mjs`) and `src/ui/cctvOfficialLink.test.mjs`.
+
 ## Taiwan CCTV and Gemini Live provider update — October 4, 2026
 
 - The CCTV catalog now includes Taiwan Freeway Bureau and Taiwan Highway / THB

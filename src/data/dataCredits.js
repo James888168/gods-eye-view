@@ -319,6 +319,13 @@ export const DATA_CREDITS = [
       '(<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)',
   },
   {
+    key: 'tdx-new-taipei-cctv',
+    html:
+      'CCTV camera positions (New Taipei City): 資料介接「交通部TDX平臺」 — ' +
+      '<a href="https://tdx.transportdata.tw/" target="_blank" rel="noopener">tdx.transportdata.tw</a>, ' +
+      '新北市政府交通局 (政府資料開放授權條款－第1版); camera pages link to atis.ntpc.gov.tw',
+  },
+  {
     key: 'telegeography',
     html:
       'Submarine cables: © TeleGeography — ' +

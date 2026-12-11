@@ -1,4 +1,5 @@
 import { CAMERA_SEEDS, SOURCE_ENDPOINT } from './policy.js';
+import { officialCameraPageUrl } from '../../sources/cctvOfficialPage.js';
 
 export function createCatalog({ state: layerState, services, parts, source }) {
   const { CITY_POIS } = services.locations;
@@ -197,6 +198,7 @@ export function createCatalog({ state: layerState, services, parts, source }) {
         pitchDeg,
         license: String(source.license || source.licenseNote || ''),
         credit: String(source.credit || ''),
+        officialPageUrl: officialCameraPageUrl(source.officialPageUrl),
         code: String(source.code || ''),
         roadName: String(source.roadName || ''),
         roadDirection: String(source.roadDirection || '').toUpperCase(),

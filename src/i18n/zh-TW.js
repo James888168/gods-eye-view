@@ -84,6 +84,7 @@ export const zhTW = {
   'layers.cameraFeedFrame': '即時攝影機影像',
   'layers.enableCctv': '啟用即時攝影機以載入路口影像',
   'layers.cctvCamera': '即時攝影機',
+  'layers.cctvOfficialPage': '官方影像頁 ↗',
   'layers.sceneRecipe': '場景設定',
   'layers.ready': '就緒',
   'context.weather': '天氣',

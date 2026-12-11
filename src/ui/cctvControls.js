@@ -13,6 +13,7 @@ import {
 import {
   _calBadgeLabel,
   _renderCctvState,
+  _syncCctvOfficialLink,
   _typeCctvSummary,
   _updateCctvSyncChip,
 } from './cctvPresentation.js';
@@ -69,6 +70,9 @@ export class CctvControls {
       this._renderCctvState(state),
     );
     if (this.cctv.getUIState) this._renderCctvState(this.cctv.getUIState());
+  }
+  _syncCctvOfficialLink(...args) {
+    return _syncCctvOfficialLink.call(this, ...args);
   }
   _clearCctvFrame(...args) {
     return _clearCctvFrame.call(this, ...args);

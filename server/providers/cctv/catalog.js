@@ -22,6 +22,7 @@ import {
 } from './sources.js';
 import { loadTaiwanFreewaySourcesFromOpenData } from './taiwanFreeway.js';
 import { loadTaiwanHighwaySourcesFromOpenData } from './taiwanHighway.js';
+import { loadTdxNewTaipeiSources, tdxCredentialsFromEnv } from './tdxCity.js';
 
 /** Env kill switch: unset or anything but "0" means enabled. */
 const envEnabled = (name) => String(process.env[name] || '1').trim() !== '0';
@@ -109,6 +110,14 @@ const LIVE_PACKS = [
     name: 'taipei-water',
     enabled: () => envEnabled('CCTV_TAIPEI_WATER_ENABLED'),
     load: loadTaipeiWaterSourcesFromOpenData,
+  },
+  {
+    // Positions + outbound official-page links only; disabled unless
+    // TDX_CLIENT_ID and TDX_CLIENT_SECRET are both set.
+    name: 'tdx-new-taipei',
+    enabled: () =>
+      envEnabled('CCTV_TDX_NTPC_ENABLED') && !!tdxCredentialsFromEnv(),
+    load: loadTdxNewTaipeiSources,
   },
 ];
 /**

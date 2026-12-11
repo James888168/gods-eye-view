@@ -177,6 +177,7 @@ export function cctvProxy({ sourceRoot = process.cwd() } = {}) {
               poseSource: source.poseSource,
               license: source.license,
               credit: source.credit || '',
+              officialPageUrl: source.officialPageUrl || '',
               code: source.code || '',
               groundHeights: source.groundHeights || null,
             })),

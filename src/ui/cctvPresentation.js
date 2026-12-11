@@ -2,6 +2,26 @@ import {
   attachCctvMjpegImageToViewer,
   createCctvVideoSurface,
 } from './cctvVideo.js';
+import { officialCameraPageUrl } from '../sources/cctvOfficialPage.js';
+
+/**
+ * Show an outbound link to the camera's official viewer page when the source
+ * publishes one (e.g. New Taipei ATIS). The page opens in a new tab; it is
+ * never embedded or fetched by the app.
+ */
+export function _syncCctvOfficialLink(activeCamera) {
+  const link = this._cctvOfficialLink;
+  if (!link) return;
+  const href = officialCameraPageUrl(activeCamera?.officialPageUrl);
+  if (href) {
+    if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+    link.hidden = false;
+  } else {
+    link.removeAttribute('href');
+    link.hidden = true;
+  }
+}
+
 export function _calBadgeLabel(badge) {
   switch (badge) {
     case 'calibrated':
@@ -178,6 +198,8 @@ export function _renderCctvState(state) {
       this._cctvMeta.textContent = 'Enable CCTV to load camera intersections';
     }
   }
+
+  this._syncCctvOfficialLink(enabled ? activeCamera : null);
 
   const liveIntent = enabled && !!activeCamera?.isLive;
   const mjpegImage =

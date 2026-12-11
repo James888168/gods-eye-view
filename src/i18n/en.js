@@ -93,6 +93,7 @@ export const en = {
   'layers.cameraFeedFrame': 'CCTV feed frame',
   'layers.enableCctv': 'Enable CCTV to load camera intersections',
   'layers.cctvCamera': 'CCTV camera',
+  'layers.cctvOfficialPage': 'Official camera page ↗',
   'layers.sceneRecipe': 'Scene recipe',
   'layers.ready': 'Ready',
   'context.weather': 'WEATHER',

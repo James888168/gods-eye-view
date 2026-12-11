@@ -135,6 +135,7 @@ export function createPresentation({
             : health?.message || '',
       sourceLabel: health?.label || camera.provider || '',
       credit: camera.credit || '',
+      officialPageUrl: camera.officialPageUrl || '',
       roadName: camera.roadName || '',
       roadDirection: camera.roadDirection || '',
       locationMile: camera.locationMile || '',
