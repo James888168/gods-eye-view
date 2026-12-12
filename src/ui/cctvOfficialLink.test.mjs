@@ -57,3 +57,20 @@ test('official page helper rejects look-alike and non-HTTPS hosts', () => {
   assert.equal(officialCameraPageUrl('https://ntpc.gov.tw/x'), '');
   assert.equal(officialCameraPageUrl('http://atis.ntpc.gov.tw/x'), '');
 });
+
+test('Taichung ATIS viewer pages are accepted as official links', () => {
+  const link = fakeLink();
+  _syncCctvOfficialLink.call(
+    { _cctvOfficialLink: link },
+    {
+      officialPageUrl:
+        'https://motoretag.taichung.gov.tw/ATIS_TCC/Device/Showcctv?id=C000001',
+    },
+  );
+  assert.equal(link.hidden, false);
+  assert.equal(
+    link.getAttribute('href'),
+    'https://motoretag.taichung.gov.tw/ATIS_TCC/Device/Showcctv?id=C000001',
+  );
+  assert.equal(officialCameraPageUrl('https://taichung.gov.tw/x'), '');
+});

@@ -23,6 +23,9 @@ import {
 import { loadTaiwanFreewaySourcesFromOpenData } from './taiwanFreeway.js';
 import { loadTaiwanHighwaySourcesFromOpenData } from './taiwanHighway.js';
 import { loadTdxNewTaipeiSources, tdxCredentialsFromEnv } from './tdxCity.js';
+import { loadTainanSourcesFromOpenData } from './tainanCity.js';
+import { loadTaichungSourcesFromOpenData } from './taichungCity.js';
+import { loadKeelungSourcesFromOpenData } from './keelungCity.js';
 
 /** Env kill switch: unset or anything but "0" means enabled. */
 const envEnabled = (name) => String(process.env[name] || '1').trim() !== '0';
@@ -118,6 +121,25 @@ const LIVE_PACKS = [
     enabled: () =>
       envEnabled('CCTV_TDX_NTPC_ENABLED') && !!tdxCredentialsFromEnv(),
     load: loadTdxNewTaipeiSources,
+  },
+  {
+    // 臺南市政府交通局 open data (data.gov.tw 166140): live MJPEG.
+    name: 'tainan-city',
+    enabled: () => envEnabled('CCTV_TAINAN_ENABLED'),
+    load: loadTainanSourcesFromOpenData,
+  },
+  {
+    // 臺中市政府交通局 open data (data.gov.tw 83750): positions + official
+    // viewer-page links only.
+    name: 'taichung-city',
+    enabled: () => envEnabled('CCTV_TAICHUNG_ENABLED'),
+    load: loadTaichungSourcesFromOpenData,
+  },
+  {
+    // 基隆市政府交通處 open data (data.gov.tw 59458): live MJPEG.
+    name: 'keelung-city',
+    enabled: () => envEnabled('CCTV_KEELUNG_ENABLED'),
+    load: loadKeelungSourcesFromOpenData,
   },
 ];
 /**
