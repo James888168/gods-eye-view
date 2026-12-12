@@ -1,5 +1,17 @@
 # God's Eye View Current State
 
+## 臺南、臺中、基隆市區 CCTV — 2026 年 12 月 12 日
+
+- 新增三個 CCTV pack，各讀一份免費、免申請、政府資料開放授權條款－第1版的市府資料集，並各有環境變數可停用：
+  - `tainan-city`（`tainanCity.js`，data.gov.tw 166140）：即時 MJPEG，只接 `trafficvideo*.tainan.gov.tw` 的 HTTPS 網址。`CCTV_TAINAN_ENABLED=0` 停用。
+  - `taichung-city`（`taichungCity.js`，data.gov.tw 83750）：資料集只給官方 `Showcctv` 播放頁，因此只顯示位置與「官方影像頁 ↗」連結，不嵌入、不代理。`CCTV_TAICHUNG_ENABLED=0` 停用。
+  - `keelung-city`（`keelungCity.js`，data.gov.tw 59458）：即時 MJPEG，只接 `cctv.klcg.gov.tw` 的 HTTPS 網址。`CCTV_KEELUNG_ENABLED=0` 停用。
+- 共用工具在 `server/providers/cctv/taiwanCityOpenData.js`（官方網域檢查、CSV 解析、BOM/Big5 解碼、座標範圍）。
+- 官方影像頁允許的主機新增 `motoretag.taichung.gov.tw`、`e-traffic.taichung.gov.tw`。
+- 桃園、高雄、新竹市沒有找到免申請的市區 CCTV 影像資料，只有 TDX 會員或依申請提供，所以沒接。
+- 未確認：工作環境連不到市府主機，影像格式是依資料集欄位與公開範例判斷；MJPEG relay 會檢查上游 Content-Type。
+- 測試：`node --test server/providers/cctv/*.test.mjs`（含 `taiwanCities.test.mjs`）與 `src/ui/cctvOfficialLink.test.mjs`。
+
 ## New Taipei TDX CCTV positions — December 11, 2026
 
 - A new `tdx-new-taipei` CCTV pack (`server/providers/cctv/tdxCity.js`) loads

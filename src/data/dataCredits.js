@@ -326,6 +326,27 @@ export const DATA_CREDITS = [
       '新北市政府交通局 (政府資料開放授權條款－第1版); camera pages link to atis.ntpc.gov.tw',
   },
   {
+    key: 'tainan-city-cctv',
+    html:
+      'CCTV cameras (Tainan City): 臺南市政府交通局 — ' +
+      '<a href="https://data.gov.tw/dataset/166140" target="_blank" rel="noopener">臺南市路況攝影機(CCTV)位置資料</a> ' +
+      '(政府資料開放授權條款－第1版)',
+  },
+  {
+    key: 'taichung-city-cctv',
+    html:
+      'CCTV camera positions (Taichung City): 臺中市政府交通局 — ' +
+      '<a href="https://data.gov.tw/dataset/83750" target="_blank" rel="noopener">臺中市交通即時道路影像</a> ' +
+      '(政府資料開放授權條款－第1版); camera pages link to the city\'s official site',
+  },
+  {
+    key: 'keelung-city-cctv',
+    html:
+      'CCTV cameras (Keelung City): 基隆市政府交通處 — ' +
+      '<a href="https://data.gov.tw/dataset/59458" target="_blank" rel="noopener">CCTV靜態資訊</a> ' +
+      '(政府資料開放授權條款－第1版)',
+  },
+  {
     key: 'telegeography',
     html:
       'Submarine cables: © TeleGeography — ' +
